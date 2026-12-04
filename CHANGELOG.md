@@ -2,10 +2,14 @@
 
 All notable changes to Samira will be documented in this file.
 
+## [1.0.0] - 2026-12-04
+### Added
+- Added `/api/health` production health & Neon DB connectivity endpoint.
+- Completed Phase 11 security hygiene check, full TypeScript/ESLint/Webpack production build verification, and Vercel deployment readiness.
+
 ## [0.10.0] - 2026-12-04
 ### Added
-- Built Proactive Intelligence engine (`src/lib/proactive/briefing.ts`) and `GET /api/briefing`.
-- Added live Daily Intelligence Briefing (Focus Digest + Explainable Recommendations) and real-time counts to `/dashboard` Overview.
+- Built Proactive Intelligence engine (`src/lib/proactive/briefing.ts`), `GET /api/briefing`, and Daily Intelligence Briefing UI.
 
 ## [0.9.0] - 2026-12-04
 ### Added
