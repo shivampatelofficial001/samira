@@ -235,3 +235,32 @@ export const workflowRuns = pgTable("workflow_runs", {
   createdAt: timestamp("created_at", { mode: "date" }).defaultNow().notNull(),
   completedAt: timestamp("completed_at", { mode: "date" }),
 });
+
+export const projects = pgTable("projects", {
+  id: uuid("id").defaultRandom().primaryKey(),
+  userId: text("user_id")
+    .notNull()
+    .references(() => users.id, { onDelete: "cascade" }),
+  name: text("name").notNull(),
+  serviceLine: text("service_line").notNull().default("SaaS Products"),
+  clientName: text("client_name"),
+  status: text("status").notNull().default("active"), // "planning" | "active" | "review" | "completed"
+  githubRepo: text("github_repo"), // e.g. "shivampatelofficial001/samira"
+  summary: text("summary"),
+  createdAt: timestamp("created_at", { mode: "date" }).defaultNow().notNull(),
+  updatedAt: timestamp("updated_at", { mode: "date" }).defaultNow().notNull(),
+});
+
+export const knowledgeDocs = pgTable("knowledge_docs", {
+  id: uuid("id").defaultRandom().primaryKey(),
+  userId: text("user_id")
+    .notNull()
+    .references(() => users.id, { onDelete: "cascade" }),
+  workspaceType: text("workspace_type").notNull().default("business"),
+  category: text("category").notNull().default("technical"), // "technical" | "business" | "project_note" | "reference"
+  title: text("title").notNull(),
+  content: text("content").notNull(),
+  embedding: vector("embedding", { dimensions: 768 }),
+  createdAt: timestamp("created_at", { mode: "date" }).defaultNow().notNull(),
+  updatedAt: timestamp("updated_at", { mode: "date" }).defaultNow().notNull(),
+});
