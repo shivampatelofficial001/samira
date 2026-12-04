@@ -2,18 +2,22 @@
 
 All notable changes to Samira will be documented in this file.
 
+## [0.4.0] - 2026-12-04
+### Added
+- Built provider-agnostic AI abstraction (`src/lib/ai/provider.ts`) supporting Cloudflare Workers AI (`@cf/meta/llama-3.3-70b-instruct-fp8-fast`), Google Gemini, Groq, and OpenAI.
+- Added daily token circuit breaker with 80% quota warning (`src/lib/ai/circuit-breaker.ts`) backed by `ai_usage_logs`.
+- Added Gujarati / Hindi / English Language-Lock prompts (`src/lib/ai/prompts.ts`) with Personal & Alphabet Infosystems workspace context.
+- Built streaming `POST /api/chat` and `GET /api/ai/status` with Neon PostgreSQL conversation persistence (`conversations`, `messages`).
+- Connected `/dashboard/chat` UI to live AI streaming and React 19 ESLint-clean state updates.
+
 ## [0.3.0] - 2026-12-03
 ### Added
-- Designed Apple/Linear-inspired light-first UI shell (`src/components/shell/AppShell.tsx`) with desktop sidebar and floating mobile bottom dock.
-- Built protected Command Center pages: Overview (`/dashboard`), Samira Chat (`/dashboard/chat`), Personal Workspace (`/dashboard/personal`), Alphabet Infosystems Business Workspace (`/dashboard/business`), Alerts (`/dashboard/notifications`), and Settings (`/dashboard/settings`).
-- Added segmented pill controls and quick-prompt chips for Personal/Business context and Gujarati/Hindi/English selection.
+- Designed Apple/Linear-inspired light-first Command Center (`AppShell.tsx`) and dashboard pages.
 
 ## [0.2.0] - 2026-12-03
 ### Added
-- Connected Neon PostgreSQL via `@neondatabase/serverless` and Drizzle ORM.
-- Added Auth.js v5 with `bcryptjs` credentials auth, JWT sessions, and protected route middleware.
-- Added `POST /api/auth/register`, `/login`, `/register`, and security audit logging (`audit_logs`).
+- Connected Neon PostgreSQL via Drizzle ORM, Auth.js v5, `/login`, `/register`, and security audit logging.
 
 ## [0.1.0] - 2026-12-03
 ### Added
-- Initialized clean Next.js 16.5.0 + TypeScript + Tailwind CSS project with `--webpack` support for Android Termux.
+- Initialized clean Next.js 16.5.0 + TypeScript + Tailwind CSS project for Android Termux.

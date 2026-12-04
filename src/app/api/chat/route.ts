@@ -1,0 +1,157 @@
+import { NextResponse } from "next/server";
+import { streamText } from "ai";
+import { z } from "zod";
+import { and, eq } from "drizzle-orm";
+import { auth } from "@/auth";
+import { db } from "@/db";
+import { conversations, messages as messagesTable } from "@/db/schema";
+import { resolveAIModel } from "@/lib/ai/provider";
+import {
+  checkDailyTokenBudget,
+  recordAIUsage,
+} from "@/lib/ai/circuit-breaker";
+import { buildSamiraSystemPrompt } from "@/lib/ai/prompts";
+
+const chatRequestSchema = z.object({
+  conversationId: z.string().uuid().optional(),
+  workspace: z.enum(["personal", "business"]).default("personal"),
+  language: z.enum(["gu", "hi", "en"]).default("gu"),
+  provider: z.enum(["cloudflare", "google", "groq", "openai"]).optional(),
+  messages: z
+    .array(
+      z.object({
+        role: z.enum(["user", "assistant"]),
+        content: z.string().min(1).max(16000),
+      })
+    )
+    .min(1),
+});
+
+export async function POST(request: Request) {
+  try {
+    const session = await auth();
+    if (!session?.user?.id) {
+      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    }
+
+    const userId = session.user.id;
+    const rawBody = await request.json();
+    const parsed = chatRequestSchema.safeParse(rawBody);
+
+    if (!parsed.success) {
+      return NextResponse.json(
+        { error: "Invalid chat request payload." },
+        { status: 400 }
+      );
+    }
+
+    const { workspace, language, provider, messages } = parsed.data;
+
+    const budget = await checkDailyTokenBudget(userId);
+    if (!budget.allowed) {
+      return NextResponse.json(
+        {
+          error: `Daily token limit reached (${budget.usedToday}/${budget.limit}).`,
+        },
+        { status: 429 }
+      );
+    }
+
+    const resolved = resolveAIModel(provider);
+
+    let conversationId = parsed.data.conversationId;
+    const latestUserMessage = messages[messages.length - 1];
+
+    if (!conversationId) {
+      const titlePreview = latestUserMessage.content.slice(0, 60);
+      const [created] = await db
+        .insert(conversations)
+        .values({
+          userId,
+          workspaceType: workspace,
+          language,
+          title: titlePreview,
+        })
+        .returning({ id: conversations.id });
+      conversationId = created.id;
+    } else {
+      const [owned] = await db
+        .select({ id: conversations.id })
+        .from(conversations)
+        .where(
+          and(
+            eq(conversations.id, conversationId),
+            eq(conversations.userId, userId)
+          )
+        )
+        .limit(1);
+
+      if (!owned) {
+        return NextResponse.json(
+          { error: "Conversation not found." },
+          { status: 404 }
+        );
+      }
+    }
+
+    await db.insert(messagesTable).values({
+      conversationId,
+      userId,
+      role: "user",
+      content: latestUserMessage.content,
+    });
+
+    const system = buildSamiraSystemPrompt({
+      userName: session.user.name ?? "Shivam Patel",
+      language,
+      workspace,
+    });
+
+    const result = streamText({
+      model: resolved.model,
+      system,
+      messages: messages.map((m) => ({
+        role: m.role,
+        content: m.content,
+      })),
+      onFinish: async ({ text, usage }) => {
+        if (text.trim()) {
+          await db.insert(messagesTable).values({
+            conversationId,
+            userId,
+            role: "assistant",
+            content: text,
+            provider: resolved.provider,
+            model: resolved.modelId,
+          });
+        }
+
+        const promptTokens = usage?.inputTokens ?? 0;
+        const completionTokens = usage?.outputTokens ?? 0;
+        const totalTokens = usage?.totalTokens ?? promptTokens + completionTokens;
+
+        await recordAIUsage({
+          userId,
+          provider: resolved.provider,
+          model: resolved.modelId,
+          promptTokens,
+          completionTokens,
+          totalTokens,
+        });
+      },
+    });
+
+    return result.toTextStreamResponse({
+      headers: {
+        "X-Samira-Conversation-Id": conversationId,
+        "X-Samira-Provider": resolved.provider,
+        "X-Samira-Model": resolved.modelId,
+      },
+    });
+  } catch (error) {
+    console.error("[ChatAPI] Error:", error);
+    const message =
+      error instanceof Error ? error.message : "Failed to generate response.";
+    return NextResponse.json({ error: message }, { status: 500 });
+  }
+}

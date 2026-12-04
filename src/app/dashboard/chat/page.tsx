@@ -1,56 +1,188 @@
 "use client";
 
-import { useState } from "react";
-import { ArrowUp, Briefcase, Sparkles, User } from "lucide-react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { ArrowUp, Briefcase, Plus, Sparkles, User } from "lucide-react";
 
 type LangCode = "gu" | "hi" | "en";
+type ProviderCode = "cloudflare" | "google" | "groq" | "openai";
+
+interface ChatMessage {
+  id: string;
+  role: "user" | "assistant";
+  content: string;
+}
 
 const quickPrompts: Record<LangCode, string[]> = {
   gu: [
-    "આજના Alphabet Infosystems ના કામોની યાદી બનાવો",
-    "મારા Personal tasks અને reminders બતાવો",
+    "આજના Alphabet Infosystems ના કામોની પ્રાથમિકતા નક્કી કરવામાં મદદ કરો",
+    "મારા દિવસનું સરળ Personal planning checklist બનાવો",
   ],
   hi: [
-    "आज के Alphabet Infosystems के कार्यों की सूची बनाएं",
-    "मेरे Personal tasks और reminders दिखाएं",
+    "आज के Alphabet Infosystems के कार्यों की प्राथमिकता तय करने में मदद करें",
+    "मेरे दिन की सरल Personal planning checklist बनाएं",
   ],
   en: [
-    "Summarize today's Alphabet Infosystems priorities",
-    "Review my Personal tasks and reminders",
+    "Help me prioritize today's Alphabet Infosystems engineering tasks",
+    "Create a focused Personal productivity checklist for today",
   ],
+};
+
+const providerLabels: Record<ProviderCode, string> = {
+  cloudflare: "CF",
+  google: "Gemini",
+  groq: "Groq",
+  openai: "OpenAI",
+};
+
+const modelLabels: Record<ProviderCode, string> = {
+  cloudflare: "llama-3.3-70b (Cloudflare)",
+  google: "gemini-2.5-flash",
+  groq: "llama-3.3-70b (Groq)",
+  openai: "gpt-4o-mini",
 };
 
 export default function ChatPage() {
   const [language, setLanguage] = useState<LangCode>("gu");
   const [workspace, setWorkspace] = useState<"personal" | "business">("personal");
+  const [provider, setProvider] = useState<ProviderCode>("cloudflare");
+  const [availableProviders, setAvailableProviders] = useState<ProviderCode[]>([]);
+  const [tokenInfo, setTokenInfo] = useState<{
+    usedToday: number;
+    limit: number;
+    warning80: boolean;
+  } | null>(null);
+  const [conversationId, setConversationId] = useState<string | undefined>(
+    undefined
+  );
   const [input, setInput] = useState("");
-  const [messages, setMessages] = useState<
-    Array<{ id: string; role: "user" | "assistant"; text: string }>
-  >([]);
+  const [messages, setMessages] = useState<ChatMessage[]>([]);
+  const [streaming, setStreaming] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const bottomRef = useRef<HTMLDivElement | null>(null);
 
-  function sendText(rawText: string) {
-    const trimmed = rawText.trim();
-    if (!trimmed) return;
+  const applyStatus = useCallback(
+    (data: {
+      providers?: ProviderCode[];
+      defaultProvider?: ProviderCode;
+      usedToday?: number;
+      limit?: number;
+      warning80?: boolean;
+    }) => {
+      if (Array.isArray(data.providers) && data.providers.length > 0) {
+        setAvailableProviders(data.providers);
+        if (data.defaultProvider) {
+          setProvider(data.defaultProvider);
+        }
+      } else {
+        setAvailableProviders([]);
+      }
+      setTokenInfo({
+        usedToday: data.usedToday ?? 0,
+        limit: data.limit ?? 100000,
+        warning80: Boolean(data.warning80),
+      });
+    },
+    []
+  );
 
-    const userMsg = {
-      id: crypto.randomUUID(),
-      role: "user" as const,
-      text: trimmed,
+  useEffect(() => {
+    let active = true;
+    fetch("/api/ai/status")
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (active && data) {
+          applyStatus(data);
+        }
+      })
+      .catch(() => {
+        // Ignore transient status fetch error
+      });
+    return () => {
+      active = false;
     };
+  }, [applyStatus]);
 
-    const replyText =
-      language === "gu"
-        ? "Phase 03 UI તૈયાર છે. Phase 04 માં AI provider જોડાયા પછી હું અહીંથી લાઇવ જવાબ અને ટાસ્ક એક્ઝિક્યુશન શરૂ કરીશ."
-        : language === "hi"
-        ? "Phase 03 UI तैयार है। Phase 04 में AI provider जुड़ने के बाद मैं यहाँ से लाइव जवाब और कार्य निष्पादन शुरू करूँगी।"
-        : "Phase 03 UI shell is ready. Live AI streaming and tool execution will be connected in Phase 04.";
+  useEffect(() => {
+    bottomRef.current?.scrollIntoView({ behavior: "smooth" });
+  }, [messages]);
 
-    setMessages((prev) => [
-      ...prev,
-      userMsg,
-      { id: crypto.randomUUID(), role: "assistant", text: replyText },
-    ]);
+  function startNewChat() {
+    setConversationId(undefined);
+    setMessages([]);
+    setError(null);
+  }
+
+  async function sendText(rawText: string) {
+    const trimmed = rawText.trim();
+    if (!trimmed || streaming) return;
+
+    setError(null);
+    const userMsg: ChatMessage = {
+      id: crypto.randomUUID(),
+      role: "user",
+      content: trimmed,
+    };
+    const assistantId = crypto.randomUUID();
+    const nextHistory = [...messages, userMsg];
+
+    setMessages([...nextHistory, { id: assistantId, role: "assistant", content: "" }]);
     setInput("");
+    setStreaming(true);
+
+    try {
+      const res = await fetch("/api/chat", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          conversationId,
+          workspace,
+          language,
+          provider,
+          messages: nextHistory.map((m) => ({ role: m.role, content: m.content })),
+        }),
+      });
+
+      if (!res.ok) {
+        const errData = await res.json().catch(() => ({}));
+        throw new Error(errData?.error ?? `Request failed (${res.status})`);
+      }
+
+      const returnedConvId = res.headers.get("X-Samira-Conversation-Id");
+      if (returnedConvId) {
+        setConversationId(returnedConvId);
+      }
+
+      if (!res.body) {
+        throw new Error("Empty response stream.");
+      }
+
+      const reader = res.body.getReader();
+      const decoder = new TextDecoder();
+
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        const chunk = decoder.decode(value, { stream: true });
+        if (chunk) {
+          setMessages((prev) =>
+            prev.map((m) =>
+              m.id === assistantId ? { ...m, content: m.content + chunk } : m
+            )
+          );
+        }
+      }
+
+      const statusRes = await fetch("/api/ai/status");
+      if (statusRes.ok) {
+        applyStatus(await statusRes.json());
+      }
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : "Failed to get AI response.";
+      setError(msg);
+      setMessages((prev) => prev.filter((m) => m.id !== assistantId || m.content));
+    } finally {
+      setStreaming(false);
+    }
   }
 
   function handleSubmit(e: React.FormEvent) {
@@ -58,16 +190,20 @@ export default function ChatPage() {
     sendText(input);
   }
 
+  const displayedProviders: ProviderCode[] =
+    availableProviders.length > 0
+      ? availableProviders
+      : ["cloudflare", "google", "groq"];
+
   return (
     <div className="flex flex-col h-[calc(100dvh-13.5rem)] md:h-[calc(100vh-5rem)] bg-white rounded-2xl ring-1 ring-black/[0.05] shadow-[0_1px_2px_rgba(0,0,0,0.03),0_8px_24px_-4px_rgba(0,0,0,0.04)] overflow-hidden">
       {/* Top Controls Bar */}
-      <div className="px-4 py-3 border-b border-neutral-100 flex flex-wrap items-center justify-between gap-2 bg-white">
-        {/* Segmented Workspace Control */}
+      <div className="px-3.5 py-2.5 border-b border-neutral-100 flex flex-wrap items-center justify-between gap-2 bg-white">
         <div className="inline-flex rounded-xl bg-neutral-100 p-1">
           <button
             type="button"
             onClick={() => setWorkspace("personal")}
-            className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1 text-xs font-medium transition ${
+            className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-xs font-medium transition ${
               workspace === "personal"
                 ? "bg-white text-neutral-950 shadow-sm"
                 : "text-neutral-500 hover:text-neutral-900"
@@ -79,7 +215,7 @@ export default function ChatPage() {
           <button
             type="button"
             onClick={() => setWorkspace("business")}
-            className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1 text-xs font-medium transition ${
+            className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-xs font-medium transition ${
               workspace === "business"
                 ? "bg-white text-neutral-950 shadow-sm"
                 : "text-neutral-500 hover:text-neutral-900"
@@ -90,30 +226,83 @@ export default function ChatPage() {
           </button>
         </div>
 
-        {/* Segmented Language Control */}
-        <div className="inline-flex rounded-xl bg-neutral-100 p-1">
-          {(
-            [
-              { code: "gu", label: "ગુજ" },
-              { code: "hi", label: "हिन्दी" },
-              { code: "en", label: "EN" },
-            ] as const
-          ).map((item) => (
-            <button
-              key={item.code}
-              type="button"
-              onClick={() => setLanguage(item.code)}
-              className={`rounded-lg px-2.5 py-1 text-xs font-medium transition ${
-                language === item.code
-                  ? "bg-white text-neutral-950 shadow-sm"
-                  : "text-neutral-500 hover:text-neutral-900"
-              }`}
-            >
-              {item.label}
-            </button>
-          ))}
+        <div className="flex items-center gap-1.5">
+          <div className="inline-flex rounded-xl bg-neutral-100 p-1">
+            {displayedProviders.map((p) => {
+              const enabled = availableProviders.includes(p);
+              return (
+                <button
+                  key={p}
+                  type="button"
+                  disabled={!enabled}
+                  onClick={() => setProvider(p)}
+                  className={`rounded-lg px-2 py-1 text-[11px] font-medium transition ${
+                    provider === p
+                      ? "bg-white text-neutral-950 shadow-sm"
+                      : "text-neutral-500 hover:text-neutral-900"
+                  } disabled:opacity-40`}
+                >
+                  {providerLabels[p]}
+                </button>
+              );
+            })}
+          </div>
+
+          <div className="inline-flex rounded-xl bg-neutral-100 p-1">
+            {(
+              [
+                { code: "gu", label: "ગુજ" },
+                { code: "hi", label: "हिन्दी" },
+                { code: "en", label: "EN" },
+              ] as const
+            ).map((item) => (
+              <button
+                key={item.code}
+                type="button"
+                onClick={() => setLanguage(item.code)}
+                className={`rounded-lg px-2 py-1 text-[11px] font-medium transition ${
+                  language === item.code
+                    ? "bg-white text-neutral-950 shadow-sm"
+                    : "text-neutral-500 hover:text-neutral-900"
+                }`}
+              >
+                {item.label}
+              </button>
+            ))}
+          </div>
+
+          <button
+            type="button"
+            onClick={startNewChat}
+            aria-label="New conversation"
+            className="h-7 w-7 rounded-lg border border-neutral-200 bg-white flex items-center justify-center text-neutral-600 hover:text-neutral-950"
+          >
+            <Plus className="h-3.5 w-3.5" />
+          </button>
         </div>
       </div>
+
+      {/* Token Budget & 80% Warning Bar */}
+      {tokenInfo && (
+        <div
+          className={`px-4 py-1.5 border-b flex items-center justify-between text-[11px] ${
+            tokenInfo.warning80
+              ? "bg-amber-50 border-amber-200 text-amber-800"
+              : "bg-neutral-50/80 border-neutral-100 text-neutral-500"
+          }`}
+        >
+          <span>
+            {availableProviders.length === 0
+              ? "No AI API key configured in .env.local"
+              : tokenInfo.warning80
+              ? "Warning: 80%+ daily free quota used"
+              : `Model: ${modelLabels[provider]}`}
+          </span>
+          <span className="font-mono tabular-nums">
+            {tokenInfo.usedToday.toLocaleString()} / {tokenInfo.limit.toLocaleString()}
+          </span>
+        </div>
+      )}
 
       {/* Messages Area */}
       <div className="flex-1 overflow-y-auto p-4 sm:p-6 space-y-4 bg-[#FAFBFD]">
@@ -156,17 +345,23 @@ export default function ChatPage() {
               }`}
             >
               <div
-                className={`max-w-[85%] sm:max-w-[75%] rounded-2xl px-4 py-2.5 text-sm leading-relaxed ${
+                className={`max-w-[85%] sm:max-w-[75%] rounded-2xl px-4 py-2.5 text-sm leading-relaxed whitespace-pre-wrap ${
                   m.role === "user"
                     ? "bg-neutral-950 text-white shadow-sm"
                     : "bg-white text-neutral-900 ring-1 ring-black/[0.05] shadow-[0_1px_2px_rgba(0,0,0,0.03)]"
                 }`}
               >
-                {m.text}
+                {m.content || (streaming ? "..." : "")}
               </div>
             </div>
           ))
         )}
+        {error && (
+          <div className="rounded-xl border border-red-200 bg-red-50 px-3.5 py-2.5 text-xs text-red-700">
+            {error}
+          </div>
+        )}
+        <div ref={bottomRef} />
       </div>
 
       {/* Floating Composer */}
@@ -175,6 +370,7 @@ export default function ChatPage() {
           <input
             type="text"
             value={input}
+            disabled={streaming}
             onChange={(e) => setInput(e.target.value)}
             placeholder={
               language === "gu"
@@ -183,11 +379,12 @@ export default function ChatPage() {
                 ? "Samira से कुछ भी पूछें..."
                 : "Ask Samira anything..."
             }
-            className="flex-1 bg-transparent py-1.5 text-sm outline-none placeholder:text-neutral-400"
+            className="flex-1 bg-transparent py-1.5 text-sm outline-none placeholder:text-neutral-400 disabled:opacity-60"
           />
           <button
             type="submit"
-            className="h-8 w-8 rounded-xl bg-neutral-950 text-white flex items-center justify-center hover:bg-neutral-800 transition shrink-0"
+            disabled={streaming || !input.trim()}
+            className="h-8 w-8 rounded-xl bg-neutral-950 text-white flex items-center justify-center hover:bg-neutral-800 disabled:opacity-40 transition shrink-0"
             aria-label="Send message"
           >
             <ArrowUp className="h-4 w-4" />
