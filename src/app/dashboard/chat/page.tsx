@@ -54,6 +54,7 @@ export default function ChatPage() {
   const [conversationId, setConversationId] = useState<string | undefined>(
     undefined
   );
+  const [activeAgent, setActiveAgent] = useState<string | null>(null);
   const [input, setInput] = useState("");
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [streaming, setStreaming] = useState(false);
@@ -150,6 +151,10 @@ export default function ChatPage() {
       const returnedConvId = res.headers.get("X-Samira-Conversation-Id");
       if (returnedConvId) {
         setConversationId(returnedConvId);
+      }
+      const returnedAgent = res.headers.get("X-Samira-Agent-Name");
+      if (returnedAgent) {
+        setActiveAgent(returnedAgent);
       }
 
       if (!res.body) {
@@ -296,7 +301,7 @@ export default function ChatPage() {
               ? "No AI API key configured in .env.local"
               : tokenInfo.warning80
               ? "Warning: 80%+ daily free quota used"
-              : `Model: ${modelLabels[provider]}`}
+              : `${activeAgent ? `${activeAgent} • ` : ""}${modelLabels[provider]}`}
           </span>
           <span className="font-mono tabular-nums">
             {tokenInfo.usedToday.toLocaleString()} / {tokenInfo.limit.toLocaleString()}

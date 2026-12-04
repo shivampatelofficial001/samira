@@ -15,6 +15,7 @@ export async function generateEmbedding(text: string): Promise<number[] | null> 
             Authorization: `Bearer ${cfToken}`,
             "Content-Type": "application/json",
           },
+          signal: AbortSignal.timeout(3000),
           body: JSON.stringify({ text: [clean] }),
         }
       );

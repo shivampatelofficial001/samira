@@ -15,12 +15,19 @@ import {
   extractAndSaveImportantMemory,
   searchRelevantMemories,
 } from "@/lib/memory/engine";
+import {
+  recordAgentExecution,
+  selectAgentForRequest,
+} from "@/lib/agents/orchestrator";
+import type { AgentId } from "@/lib/agents/registry";
+import { recordAuditLog } from "@/lib/audit";
 
 const chatRequestSchema = z.object({
   conversationId: z.string().uuid().optional(),
   workspace: z.enum(["personal", "business"]).default("personal"),
   language: z.enum(["gu", "hi", "en"]).default("gu"),
   provider: z.enum(["cloudflare", "google", "groq", "openai"]).optional(),
+  agentId: z.string().optional(),
   messages: z
     .array(
       z.object({
@@ -32,6 +39,7 @@ const chatRequestSchema = z.object({
 });
 
 export async function POST(request: Request) {
+  const startedAt = Date.now();
   try {
     const session = await auth();
     if (!session?.user?.id) {
@@ -49,7 +57,38 @@ export async function POST(request: Request) {
       );
     }
 
-    const { workspace, language, provider, messages } = parsed.data;
+    const { workspace, language, provider, agentId, messages } = parsed.data;
+    const latestUserMessage = messages[messages.length - 1];
+
+    const plan = selectAgentForRequest({
+      prompt: latestUserMessage.content,
+      workspaceType: workspace,
+      requestedAgentId: agentId as AgentId | undefined,
+    });
+
+    if (plan.status === "blocked") {
+      await recordAgentExecution({
+        userId,
+        workspaceType: workspace,
+        agent: plan.agent,
+        intent: plan.intent,
+        status: "blocked",
+        durationMs: Date.now() - startedAt,
+      });
+      await recordAuditLog({
+        userId,
+        workspaceType: workspace,
+        action: "AGENT_ACCESS_DENIED",
+        resource: `agent:${plan.agent.id}`,
+        status: "denied",
+      });
+      return NextResponse.json(
+        {
+          error: `${plan.agent.name} is not permitted in ${workspace} workspace.`,
+        },
+        { status: 403 }
+      );
+    }
 
     const budget = await checkDailyTokenBudget(userId);
     if (!budget.allowed) {
@@ -64,7 +103,6 @@ export async function POST(request: Request) {
     const resolved = resolveAIModel(provider);
 
     let conversationId = parsed.data.conversationId;
-    const latestUserMessage = messages[messages.length - 1];
 
     if (!conversationId) {
       const titlePreview = latestUserMessage.content.slice(0, 60);
@@ -120,12 +158,16 @@ export async function POST(request: Request) {
             .join("\n")
         : "";
 
+    const agentContext = `\n\nActive Agent: ${plan.agent.name}\nRole Guidance: ${plan.agent.systemGuidance}`;
+
     const system =
       buildSamiraSystemPrompt({
         userName: session.user.name ?? "Shivam Patel",
         language,
         workspace,
-      }) + memoryContext;
+      }) +
+      agentContext +
+      memoryContext;
 
     const result = streamText({
       model: resolved.model,
@@ -159,6 +201,16 @@ export async function POST(request: Request) {
           totalTokens,
         });
 
+        await recordAgentExecution({
+          userId,
+          conversationId,
+          workspaceType: workspace,
+          agent: plan.agent,
+          intent: plan.intent,
+          status: "completed",
+          durationMs: Date.now() - startedAt,
+        });
+
         await extractAndSaveImportantMemory({
           userId,
           workspaceType: workspace,
@@ -173,6 +225,8 @@ export async function POST(request: Request) {
         "X-Samira-Conversation-Id": conversationId,
         "X-Samira-Provider": resolved.provider,
         "X-Samira-Model": resolved.modelId,
+        "X-Samira-Agent-Id": plan.agent.id,
+        "X-Samira-Agent-Name": plan.agent.name,
       },
     });
   } catch (error) {

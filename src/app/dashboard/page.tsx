@@ -127,20 +127,20 @@ async function OverviewContent() {
           </p>
         </div>
 
-        <div className="bg-white rounded-2xl p-5 ring-1 ring-black/[0.05] shadow-[0_1px_2px_rgba(0,0,0,0.03)]">
+        <Link href="/dashboard/agents" className="bg-white rounded-2xl p-5 ring-1 ring-black/[0.05] shadow-[0_1px_2px_rgba(0,0,0,0.03)] hover:ring-neutral-300 transition block">
           <div className="flex items-center justify-between">
             <p className="text-xs font-medium text-neutral-500">
               Agent Mesh
             </p>
-            <Cpu className="h-4 w-4 text-neutral-400" />
+            <Cpu className="h-4 w-4 text-neutral-700" />
           </div>
           <p className="text-2xl font-semibold tracking-tight tabular-nums mt-2">
-            0 <span className="text-xs font-normal text-neutral-400">active</span>
+            8 <span className="text-xs font-normal text-emerald-600">active</span>
           </p>
-          <p className="text-[11px] text-neutral-400 mt-1">
-            8 specialized agents in Phase 06
+          <p className="text-[11px] text-neutral-500 mt-1">
+            Tap to inspect agent permissions &amp; logs
           </p>
-        </div>
+        </Link>
 
         <div className="bg-white rounded-2xl p-5 ring-1 ring-black/[0.05] shadow-[0_1px_2px_rgba(0,0,0,0.03)]">
           <div className="flex items-center justify-between">

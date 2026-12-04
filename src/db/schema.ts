@@ -153,3 +153,21 @@ export const memories = pgTable("memories", {
   createdAt: timestamp("created_at", { mode: "date" }).defaultNow().notNull(),
   updatedAt: timestamp("updated_at", { mode: "date" }).defaultNow().notNull(),
 });
+
+export const agentExecutions = pgTable("agent_executions", {
+  id: uuid("id").defaultRandom().primaryKey(),
+  userId: text("user_id")
+    .notNull()
+    .references(() => users.id, { onDelete: "cascade" }),
+  conversationId: uuid("conversation_id").references(() => conversations.id, {
+    onDelete: "set null",
+  }),
+  workspaceType: text("workspace_type").notNull(),
+  agentId: text("agent_id").notNull(),
+  agentName: text("agent_name").notNull(),
+  intent: text("intent").notNull(),
+  permissionsUsed: jsonb("permissions_used").$type<string[]>().notNull(),
+  status: text("status").notNull().default("completed"), // "completed" | "blocked" | "error"
+  durationMs: integer("duration_ms").notNull().default(0),
+  createdAt: timestamp("created_at", { mode: "date" }).defaultNow().notNull(),
+});

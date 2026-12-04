@@ -2,12 +2,16 @@
 
 All notable changes to Samira will be documented in this file.
 
+## [0.6.0] - 2026-12-04
+### Added
+- Built 8-Agent Registry (`src/lib/agents/registry.ts`) with workspace boundaries and least-privilege permissions.
+- Added Central Orchestrator (`src/lib/agents/orchestrator.ts`) for intent routing, access control, and execution tracing.
+- Added `agent_executions` table, `GET /api/agents`, and `/dashboard/agents` Agent Mesh Monitor UI.
+- Wired Orchestrator into `/api/chat` with `X-Samira-Agent-Name` header and added 3s timeout on embeddings (`src/lib/memory/embeddings.ts`).
+
 ## [0.5.0] - 2026-12-04
 ### Added
-- Enabled `pgvector` extension in Neon PostgreSQL and added `memories` table (`vector(768)`).
-- Built embedding generator (`src/lib/memory/embeddings.ts`) and semantic retrieval + selective importance extraction (`src/lib/memory/engine.ts`).
-- Added `/api/memories` and `/api/memories/[id]` CRUD endpoints with `audit_logs` tracking.
-- Integrated semantic memory retrieval into `/api/chat` and built `/dashboard/memory` Memory Inspector UI.
+- Enabled `pgvector`, `memories` table, semantic retrieval, and `/dashboard/memory` Inspector UI.
 
 ## [0.4.0] - 2026-12-04
 ### Added
