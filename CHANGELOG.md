@@ -2,13 +2,16 @@
 
 All notable changes to Samira will be documented in this file.
 
+## [0.5.0] - 2026-12-04
+### Added
+- Enabled `pgvector` extension in Neon PostgreSQL and added `memories` table (`vector(768)`).
+- Built embedding generator (`src/lib/memory/embeddings.ts`) and semantic retrieval + selective importance extraction (`src/lib/memory/engine.ts`).
+- Added `/api/memories` and `/api/memories/[id]` CRUD endpoints with `audit_logs` tracking.
+- Integrated semantic memory retrieval into `/api/chat` and built `/dashboard/memory` Memory Inspector UI.
+
 ## [0.4.0] - 2026-12-04
 ### Added
-- Built provider-agnostic AI abstraction (`src/lib/ai/provider.ts`) supporting Cloudflare Workers AI (`@cf/meta/llama-3.3-70b-instruct-fp8-fast`), Google Gemini, Groq, and OpenAI.
-- Added daily token circuit breaker with 80% quota warning (`src/lib/ai/circuit-breaker.ts`) backed by `ai_usage_logs`.
-- Added Gujarati / Hindi / English Language-Lock prompts (`src/lib/ai/prompts.ts`) with Personal & Alphabet Infosystems workspace context.
-- Built streaming `POST /api/chat` and `GET /api/ai/status` with Neon PostgreSQL conversation persistence (`conversations`, `messages`).
-- Connected `/dashboard/chat` UI to live AI streaming and React 19 ESLint-clean state updates.
+- Built provider-agnostic AI abstraction (Cloudflare Workers AI, Gemini, Groq, OpenAI), token circuit breaker, and streaming `/api/chat`.
 
 ## [0.3.0] - 2026-12-03
 ### Added
@@ -16,7 +19,7 @@ All notable changes to Samira will be documented in this file.
 
 ## [0.2.0] - 2026-12-03
 ### Added
-- Connected Neon PostgreSQL via Drizzle ORM, Auth.js v5, `/login`, `/register`, and security audit logging.
+- Connected Neon PostgreSQL via Drizzle ORM, Auth.js v5, and security audit logging.
 
 ## [0.1.0] - 2026-12-03
 ### Added

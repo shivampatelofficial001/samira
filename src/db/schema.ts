@@ -6,6 +6,7 @@ import {
   primaryKey,
   uuid,
   jsonb,
+  vector,
 } from "drizzle-orm/pg-core";
 import type { AdapterAccountType } from "next-auth/adapters";
 
@@ -131,4 +132,24 @@ export const aiUsageLogs = pgTable("ai_usage_logs", {
   completionTokens: integer("completion_tokens").notNull().default(0),
   totalTokens: integer("total_tokens").notNull().default(0),
   createdAt: timestamp("created_at", { mode: "date" }).defaultNow().notNull(),
+});
+
+export const memories = pgTable("memories", {
+  id: uuid("id").defaultRandom().primaryKey(),
+  userId: text("user_id")
+    .notNull()
+    .references(() => users.id, { onDelete: "cascade" }),
+  workspaceType: text("workspace_type").notNull().default("personal"), // "personal" | "business"
+  category: text("category").notNull().default("preference"), // "preference" | "decision" | "project" | "business" | "relationship" | "fact"
+  title: text("title").notNull(),
+  content: text("content").notNull(),
+  importance: integer("importance").notNull().default(3), // 1-5
+  sourceConversationId: uuid("source_conversation_id").references(
+    () => conversations.id,
+    { onDelete: "set null" }
+  ),
+  metadata: jsonb("metadata").$type<Record<string, unknown>>(),
+  embedding: vector("embedding", { dimensions: 768 }),
+  createdAt: timestamp("created_at", { mode: "date" }).defaultNow().notNull(),
+  updatedAt: timestamp("updated_at", { mode: "date" }).defaultNow().notNull(),
 });

@@ -12,6 +12,7 @@ import {
   LogOut,
   ShieldCheck,
   Sparkles,
+  Brain,
 } from "lucide-react";
 
 interface AppShellProps {
@@ -24,6 +25,7 @@ interface AppShellProps {
 const navItems = [
   { href: "/dashboard", label: "Overview", icon: LayoutGrid },
   { href: "/dashboard/chat", label: "Samira", icon: MessageSquare },
+  { href: "/dashboard/memory", label: "Memory", icon: Brain },
   { href: "/dashboard/personal", label: "Personal", icon: User },
   { href: "/dashboard/business", label: "Business", icon: Briefcase },
   { href: "/dashboard/notifications", label: "Alerts", icon: Bell },
@@ -135,6 +137,13 @@ export function AppShell({
           </div>
         </div>
         <div className="flex items-center gap-2">
+          <Link
+            href="/dashboard/memory"
+            aria-label="Memory"
+            className="inline-flex items-center justify-center h-8 w-8 rounded-xl border border-neutral-200/80 bg-white text-neutral-600 hover:text-neutral-950"
+          >
+            <Brain className="h-4 w-4" />
+          </Link>
           <Link
             href="/dashboard/settings"
             aria-label="Settings"

@@ -11,6 +11,10 @@ import {
   recordAIUsage,
 } from "@/lib/ai/circuit-breaker";
 import { buildSamiraSystemPrompt } from "@/lib/ai/prompts";
+import {
+  extractAndSaveImportantMemory,
+  searchRelevantMemories,
+} from "@/lib/memory/engine";
 
 const chatRequestSchema = z.object({
   conversationId: z.string().uuid().optional(),
@@ -101,11 +105,27 @@ export async function POST(request: Request) {
       content: latestUserMessage.content,
     });
 
-    const system = buildSamiraSystemPrompt({
-      userName: session.user.name ?? "Shivam Patel",
-      language,
-      workspace,
+    const relevantMemories = await searchRelevantMemories({
+      userId,
+      workspaceType: workspace,
+      query: latestUserMessage.content,
+      limit: 5,
     });
+
+    const memoryContext =
+      relevantMemories.length > 0
+        ? "\n\nRelevant Long-Term Memories:\n" +
+          relevantMemories
+            .map((m) => `- [${m.category}] ${m.title}: ${m.content}`)
+            .join("\n")
+        : "";
+
+    const system =
+      buildSamiraSystemPrompt({
+        userName: session.user.name ?? "Shivam Patel",
+        language,
+        workspace,
+      }) + memoryContext;
 
     const result = streamText({
       model: resolved.model,
@@ -137,6 +157,13 @@ export async function POST(request: Request) {
           promptTokens,
           completionTokens,
           totalTokens,
+        });
+
+        await extractAndSaveImportantMemory({
+          userId,
+          workspaceType: workspace,
+          userMessage: latestUserMessage.content,
+          conversationId,
         });
       },
     });
