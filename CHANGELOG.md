@@ -2,12 +2,15 @@
 
 All notable changes to Samira will be documented in this file.
 
+## [0.8.0] - 2026-12-04
+### Added
+- Built modular Voice Engine (`src/lib/voice/engine.ts`) with Gujarati (`gu-IN`), Hindi (`hi-IN`), and English (`en-IN`) STT/TTS and voice command parsing.
+- Added `/api/voice/transcribe` server fallback using Cloudflare Workers AI (`@cf/openai/whisper`).
+- Integrated Mic input, Auto-Speak toggle, and per-message TTS into `/dashboard/chat`.
+
 ## [0.7.0] - 2026-12-04
 ### Added
-- Added `tasks`, `action_approvals`, `workflows`, and `workflow_runs` tables in `src/db/schema.ts`.
-- Built Action Guardian risk classification and dry-run approval engine (`src/lib/guardian/engine.ts`).
-- Added `/api/tasks`, `/api/tasks/[id]`, `/api/approvals`, and `/api/approvals/[id]` endpoints with audit logging.
-- Built `WorkspaceTaskBoard` for Personal & Business workspaces and Action Guardian Approval Center in `/dashboard/notifications`.
+- Added `tasks`, `action_approvals`, `workflows`, `workflow_runs`, Task Board, and Action Guardian Approval Center.
 
 ## [0.6.0] - 2026-12-04
 ### Added

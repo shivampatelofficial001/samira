@@ -1,7 +1,24 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { ArrowUp, Briefcase, Plus, Sparkles, User } from "lucide-react";
+import {
+  ArrowUp,
+  Briefcase,
+  Mic,
+  MicOff,
+  Plus,
+  Sparkles,
+  User,
+  Volume2,
+  VolumeX,
+} from "lucide-react";
+import {
+  parseVoiceCommand,
+  speakText,
+  startListening,
+  stopSpeaking,
+  type RecognitionController,
+} from "@/lib/voice/engine";
 
 type LangCode = "gu" | "hi" | "en";
 type ProviderCode = "cloudflare" | "google" | "groq" | "openai";
@@ -58,8 +75,11 @@ export default function ChatPage() {
   const [input, setInput] = useState("");
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [streaming, setStreaming] = useState(false);
+  const [listening, setListening] = useState(false);
+  const [autoSpeak, setAutoSpeak] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const bottomRef = useRef<HTMLDivElement | null>(null);
+  const recognitionRef = useRef<RecognitionController | null>(null);
 
   const applyStatus = useCallback(
     (data: {
@@ -108,91 +128,157 @@ export default function ChatPage() {
   }, [messages]);
 
   function startNewChat() {
+    stopSpeaking();
     setConversationId(undefined);
     setMessages([]);
     setError(null);
   }
 
-  async function sendText(rawText: string) {
-    const trimmed = rawText.trim();
-    if (!trimmed || streaming) return;
+  const sendText = useCallback(
+    async (rawText: string) => {
+      const trimmed = rawText.trim();
+      if (!trimmed || streaming) return;
+
+      const cmd = parseVoiceCommand(trimmed);
+      if (cmd.type === "new_chat") {
+        setConversationId(undefined);
+        setMessages([]);
+        setInput("");
+        return;
+      }
+      if (cmd.type === "switch_workspace") {
+        setWorkspace(cmd.workspace);
+        setInput("");
+        return;
+      }
+
+      setError(null);
+      const userMsg: ChatMessage = {
+        id: crypto.randomUUID(),
+        role: "user",
+        content: trimmed,
+      };
+      const assistantId = crypto.randomUUID();
+      const nextHistory = [...messages, userMsg];
+
+      setMessages([
+        ...nextHistory,
+        { id: assistantId, role: "assistant", content: "" },
+      ]);
+      setInput("");
+      setStreaming(true);
+
+      let finalAssistantText = "";
+
+      try {
+        const res = await fetch("/api/chat", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            conversationId,
+            workspace,
+            language,
+            provider,
+            messages: nextHistory.map((m) => ({
+              role: m.role,
+              content: m.content,
+            })),
+          }),
+        });
+
+        if (!res.ok) {
+          const errData = await res.json().catch(() => ({}));
+          throw new Error(errData?.error ?? `Request failed (${res.status})`);
+        }
+
+        const returnedConvId = res.headers.get("X-Samira-Conversation-Id");
+        if (returnedConvId) setConversationId(returnedConvId);
+        const returnedAgent = res.headers.get("X-Samira-Agent-Name");
+        if (returnedAgent) setActiveAgent(returnedAgent);
+
+        if (!res.body) {
+          throw new Error("Empty response stream.");
+        }
+
+        const reader = res.body.getReader();
+        const decoder = new TextDecoder();
+
+        while (true) {
+          const { done, value } = await reader.read();
+          if (done) break;
+          const chunk = decoder.decode(value, { stream: true });
+          if (chunk) {
+            finalAssistantText += chunk;
+            setMessages((prev) =>
+              prev.map((m) =>
+                m.id === assistantId ? { ...m, content: m.content + chunk } : m
+              )
+            );
+          }
+        }
+
+        if (autoSpeak && finalAssistantText.trim()) {
+          speakText(finalAssistantText, language);
+        }
+
+        const statusRes = await fetch("/api/ai/status");
+        if (statusRes.ok) {
+          applyStatus(await statusRes.json());
+        }
+      } catch (err) {
+        const msg =
+          err instanceof Error ? err.message : "Failed to get AI response.";
+        setError(msg);
+        setMessages((prev) =>
+          prev.filter((m) => m.id !== assistantId || m.content)
+        );
+      } finally {
+        setStreaming(false);
+      }
+    },
+    [
+      applyStatus,
+      autoSpeak,
+      conversationId,
+      language,
+      messages,
+      provider,
+      streaming,
+      workspace,
+    ]
+  );
+
+  function toggleVoiceInput() {
+    if (listening) {
+      recognitionRef.current?.stop();
+      setListening(false);
+      return;
+    }
 
     setError(null);
-    const userMsg: ChatMessage = {
-      id: crypto.randomUUID(),
-      role: "user",
-      content: trimmed,
-    };
-    const assistantId = crypto.randomUUID();
-    const nextHistory = [...messages, userMsg];
-
-    setMessages([...nextHistory, { id: assistantId, role: "assistant", content: "" }]);
-    setInput("");
-    setStreaming(true);
-
-    try {
-      const res = await fetch("/api/chat", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          conversationId,
-          workspace,
-          language,
-          provider,
-          messages: nextHistory.map((m) => ({ role: m.role, content: m.content })),
-        }),
-      });
-
-      if (!res.ok) {
-        const errData = await res.json().catch(() => ({}));
-        throw new Error(errData?.error ?? `Request failed (${res.status})`);
-      }
-
-      const returnedConvId = res.headers.get("X-Samira-Conversation-Id");
-      if (returnedConvId) {
-        setConversationId(returnedConvId);
-      }
-      const returnedAgent = res.headers.get("X-Samira-Agent-Name");
-      if (returnedAgent) {
-        setActiveAgent(returnedAgent);
-      }
-
-      if (!res.body) {
-        throw new Error("Empty response stream.");
-      }
-
-      const reader = res.body.getReader();
-      const decoder = new TextDecoder();
-
-      while (true) {
-        const { done, value } = await reader.read();
-        if (done) break;
-        const chunk = decoder.decode(value, { stream: true });
-        if (chunk) {
-          setMessages((prev) =>
-            prev.map((m) =>
-              m.id === assistantId ? { ...m, content: m.content + chunk } : m
-            )
-          );
+    setListening(true);
+    recognitionRef.current = startListening({
+      lang: language,
+      onResult: (transcript, isFinal) => {
+        setInput(transcript);
+        if (isFinal && transcript.trim()) {
+          setListening(false);
+          void sendText(transcript);
         }
-      }
-
-      const statusRes = await fetch("/api/ai/status");
-      if (statusRes.ok) {
-        applyStatus(await statusRes.json());
-      }
-    } catch (err) {
-      const msg = err instanceof Error ? err.message : "Failed to get AI response.";
-      setError(msg);
-      setMessages((prev) => prev.filter((m) => m.id !== assistantId || m.content));
-    } finally {
-      setStreaming(false);
-    }
+      },
+      onError: (msg) => {
+        setError(msg);
+        setListening(false);
+      },
+      onEnd: () => {
+        setListening(false);
+      },
+    });
   }
 
   function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
-    sendText(input);
+    void sendText(input);
   }
 
   const displayedProviders: ProviderCode[] =
@@ -278,6 +364,26 @@ export default function ChatPage() {
 
           <button
             type="button"
+            onClick={() => {
+              if (autoSpeak) stopSpeaking();
+              setAutoSpeak((v) => !v);
+            }}
+            aria-label="Toggle voice output"
+            className={`h-7 w-7 rounded-lg border flex items-center justify-center transition ${
+              autoSpeak
+                ? "border-neutral-900 bg-neutral-950 text-white"
+                : "border-neutral-200 bg-white text-neutral-600"
+            }`}
+          >
+            {autoSpeak ? (
+              <Volume2 className="h-3.5 w-3.5" />
+            ) : (
+              <VolumeX className="h-3.5 w-3.5" />
+            )}
+          </button>
+
+          <button
+            type="button"
             onClick={startNewChat}
             aria-label="New conversation"
             className="h-7 w-7 rounded-lg border border-neutral-200 bg-white flex items-center justify-center text-neutral-600 hover:text-neutral-950"
@@ -287,7 +393,7 @@ export default function ChatPage() {
         </div>
       </div>
 
-      {/* Token Budget & 80% Warning Bar */}
+      {/* Token Budget Bar */}
       {tokenInfo && (
         <div
           className={`px-4 py-1.5 border-b flex items-center justify-between text-[11px] ${
@@ -299,12 +405,11 @@ export default function ChatPage() {
           <span>
             {availableProviders.length === 0
               ? "No AI API key configured in .env.local"
-              : tokenInfo.warning80
-              ? "Warning: 80%+ daily free quota used"
               : `${activeAgent ? `${activeAgent} • ` : ""}${modelLabels[provider]}`}
           </span>
           <span className="font-mono tabular-nums">
-            {tokenInfo.usedToday.toLocaleString()} / {tokenInfo.limit.toLocaleString()}
+            {tokenInfo.usedToday.toLocaleString()} /{" "}
+            {tokenInfo.limit.toLocaleString()}
           </span>
         </div>
       )}
@@ -333,7 +438,7 @@ export default function ChatPage() {
                 <button
                   key={prompt}
                   type="button"
-                  onClick={() => sendText(prompt)}
+                  onClick={() => void sendText(prompt)}
                   className="text-left rounded-xl bg-white px-3.5 py-2.5 text-xs text-neutral-700 ring-1 ring-black/[0.06] hover:ring-neutral-300 hover:bg-neutral-50 transition"
                 >
                   {prompt}
@@ -357,6 +462,16 @@ export default function ChatPage() {
                 }`}
               >
                 {m.content || (streaming ? "..." : "")}
+                {m.role === "assistant" && m.content && !streaming && (
+                  <button
+                    type="button"
+                    onClick={() => speakText(m.content, language)}
+                    aria-label="Speak response"
+                    className="ml-2 inline-flex align-middle text-neutral-400 hover:text-neutral-800"
+                  >
+                    <Volume2 className="h-3.5 w-3.5" />
+                  </button>
+                )}
               </div>
             </div>
           ))
@@ -372,13 +487,32 @@ export default function ChatPage() {
       {/* Floating Composer */}
       <form onSubmit={handleSubmit} className="p-3 bg-white border-t border-neutral-100">
         <div className="flex items-center gap-2 rounded-2xl border border-neutral-200 bg-[#FAFBFD] px-3 py-1.5 focus-within:border-neutral-400 focus-within:bg-white focus-within:ring-2 focus-within:ring-neutral-900/5 transition">
+          <button
+            type="button"
+            onClick={toggleVoiceInput}
+            aria-label="Voice input"
+            className={`h-8 w-8 rounded-xl flex items-center justify-center transition shrink-0 ${
+              listening
+                ? "bg-rose-600 text-white"
+                : "text-neutral-500 hover:bg-neutral-200/70 hover:text-neutral-900"
+            }`}
+          >
+            {listening ? (
+              <MicOff className="h-4 w-4" />
+            ) : (
+              <Mic className="h-4 w-4" />
+            )}
+          </button>
+
           <input
             type="text"
             value={input}
             disabled={streaming}
             onChange={(e) => setInput(e.target.value)}
             placeholder={
-              language === "gu"
+              listening
+                ? "Listening..."
+                : language === "gu"
                 ? "Samira ને કંઈ પણ પૂછો..."
                 : language === "hi"
                 ? "Samira से कुछ भी पूछें..."
@@ -386,6 +520,7 @@ export default function ChatPage() {
             }
             className="flex-1 bg-transparent py-1.5 text-sm outline-none placeholder:text-neutral-400 disabled:opacity-60"
           />
+
           <button
             type="submit"
             disabled={streaming || !input.trim()}
