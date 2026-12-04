@@ -171,3 +171,67 @@ export const agentExecutions = pgTable("agent_executions", {
   durationMs: integer("duration_ms").notNull().default(0),
   createdAt: timestamp("created_at", { mode: "date" }).defaultNow().notNull(),
 });
+
+export const tasks = pgTable("tasks", {
+  id: uuid("id").defaultRandom().primaryKey(),
+  userId: text("user_id")
+    .notNull()
+    .references(() => users.id, { onDelete: "cascade" }),
+  workspaceType: text("workspace_type").notNull().default("personal"), // "personal" | "business"
+  title: text("title").notNull(),
+  description: text("description"),
+  priority: text("priority").notNull().default("medium"), // "low" | "medium" | "high"
+  status: text("status").notNull().default("pending"), // "pending" | "in_progress" | "completed"
+  dueAt: timestamp("due_at", { mode: "date" }),
+  createdAt: timestamp("created_at", { mode: "date" }).defaultNow().notNull(),
+  updatedAt: timestamp("updated_at", { mode: "date" }).defaultNow().notNull(),
+});
+
+export const actionApprovals = pgTable("action_approvals", {
+  id: uuid("id").defaultRandom().primaryKey(),
+  userId: text("user_id")
+    .notNull()
+    .references(() => users.id, { onDelete: "cascade" }),
+  workspaceType: text("workspace_type").notNull().default("personal"),
+  actionType: text("action_type").notNull(),
+  title: text("title").notNull(),
+  riskLevel: text("risk_level").notNull().default("medium"), // "low" | "medium" | "high" | "critical"
+  previewPayload: jsonb("preview_payload")
+    .$type<Record<string, unknown>>()
+    .notNull(),
+  approvalStatus: text("approval_status").notNull().default("pending"), // "pending" | "approved" | "rejected"
+  executionStatus: text("execution_status").notNull().default("queued"), // "queued" | "executed" | "failed" | "rolled_back"
+  rollbackData: jsonb("rollback_data").$type<Record<string, unknown>>(),
+  decidedAt: timestamp("decided_at", { mode: "date" }),
+  createdAt: timestamp("created_at", { mode: "date" }).defaultNow().notNull(),
+});
+
+export const workflows = pgTable("workflows", {
+  id: uuid("id").defaultRandom().primaryKey(),
+  userId: text("user_id")
+    .notNull()
+    .references(() => users.id, { onDelete: "cascade" }),
+  workspaceType: text("workspace_type").notNull().default("business"),
+  name: text("name").notNull(),
+  triggerType: text("trigger_type").notNull().default("manual"), // "manual" | "scheduled"
+  steps: jsonb("steps").$type<Array<Record<string, unknown>>>().notNull(),
+  requiresApproval: integer("requires_approval").notNull().default(1), // 1 = true, 0 = false
+  enabled: integer("enabled").notNull().default(1),
+  lastRunAt: timestamp("last_run_at", { mode: "date" }),
+  createdAt: timestamp("created_at", { mode: "date" }).defaultNow().notNull(),
+});
+
+export const workflowRuns = pgTable("workflow_runs", {
+  id: uuid("id").defaultRandom().primaryKey(),
+  workflowId: uuid("workflow_id")
+    .notNull()
+    .references(() => workflows.id, { onDelete: "cascade" }),
+  userId: text("user_id")
+    .notNull()
+    .references(() => users.id, { onDelete: "cascade" }),
+  status: text("status").notNull().default("pending_approval"), // "pending_approval" | "running" | "completed" | "failed"
+  attemptCount: integer("attempt_count").notNull().default(1),
+  logs: jsonb("logs").$type<string[]>().notNull(),
+  createdAt: timestamp("created_at", { mode: "date" }).defaultNow().notNull(),
+  completedAt: timestamp("completed_at", { mode: "date" }),
+});

@@ -2,12 +2,16 @@
 
 All notable changes to Samira will be documented in this file.
 
+## [0.7.0] - 2026-12-04
+### Added
+- Added `tasks`, `action_approvals`, `workflows`, and `workflow_runs` tables in `src/db/schema.ts`.
+- Built Action Guardian risk classification and dry-run approval engine (`src/lib/guardian/engine.ts`).
+- Added `/api/tasks`, `/api/tasks/[id]`, `/api/approvals`, and `/api/approvals/[id]` endpoints with audit logging.
+- Built `WorkspaceTaskBoard` for Personal & Business workspaces and Action Guardian Approval Center in `/dashboard/notifications`.
+
 ## [0.6.0] - 2026-12-04
 ### Added
-- Built 8-Agent Registry (`src/lib/agents/registry.ts`) with workspace boundaries and least-privilege permissions.
-- Added Central Orchestrator (`src/lib/agents/orchestrator.ts`) for intent routing, access control, and execution tracing.
-- Added `agent_executions` table, `GET /api/agents`, and `/dashboard/agents` Agent Mesh Monitor UI.
-- Wired Orchestrator into `/api/chat` with `X-Samira-Agent-Name` header and added 3s timeout on embeddings (`src/lib/memory/embeddings.ts`).
+- Built 8-Agent Registry, Central Orchestrator, `agent_executions`, `/api/agents`, and `/dashboard/agents`.
 
 ## [0.5.0] - 2026-12-04
 ### Added

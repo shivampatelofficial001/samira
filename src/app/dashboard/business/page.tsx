@@ -1,4 +1,5 @@
-import { Briefcase, FolderGit2, Layers } from "lucide-react";
+import { Briefcase, Layers } from "lucide-react";
+import { WorkspaceTaskBoard } from "@/components/tasks/WorkspaceTaskBoard";
 
 const serviceAreas = [
   "Website Development",
@@ -15,16 +16,16 @@ export default function BusinessWorkspacePage() {
         <span className="inline-flex items-center gap-1.5 text-xs font-medium text-neutral-500">
           <Briefcase className="h-3.5 w-3.5" /> Business Workspace
         </span>
-        <h1 className="text-2xl font-semibold tracking-tight mt-1">
+        <h1 className="text-2xl font-semibold tracking-tight text-neutral-950 mt-1">
           Alphabet Infosystems
         </h1>
         <p className="text-sm text-neutral-500 mt-1">
-          Dedicated command center for projects, client workflows, and engineering
+          Dedicated command center for engineering, client projects, and software
           operations.
         </p>
       </div>
 
-      <div className="bg-white border border-neutral-200/80 rounded-2xl p-5 shadow-sm">
+      <div className="bg-white rounded-2xl p-5 ring-1 ring-black/[0.05] shadow-[0_1px_2px_rgba(0,0,0,0.03)]">
         <div className="flex items-center gap-2 mb-3">
           <Layers className="h-4 w-4 text-neutral-700" />
           <h2 className="text-sm font-semibold">Core Service Lines</h2>
@@ -41,14 +42,7 @@ export default function BusinessWorkspacePage() {
         </div>
       </div>
 
-      <div className="bg-white border border-neutral-200/80 rounded-2xl p-6 shadow-sm">
-        <FolderGit2 className="h-5 w-5 text-neutral-700" />
-        <h2 className="text-sm font-semibold mt-3">Client &amp; GitHub Projects</h2>
-        <p className="text-xs text-neutral-500 mt-1">
-          No active synced projects yet. Project tracking and authorized GitHub
-          integration will be built in Phase 09.
-        </p>
-      </div>
+      <WorkspaceTaskBoard workspaceType="business" />
     </div>
   );
 }
