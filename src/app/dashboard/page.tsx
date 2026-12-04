@@ -3,17 +3,20 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { desc, eq } from "drizzle-orm";
 import {
+  ArrowRight,
   ArrowUpRight,
   Briefcase,
   Cpu,
   Globe,
   MessageSquare,
   ShieldCheck,
+  Sparkles,
   User,
 } from "lucide-react";
 import { auth } from "@/auth";
 import { db } from "@/db";
 import { auditLogs, workspaces } from "@/db/schema";
+import { generateDailyBriefing } from "@/lib/proactive/briefing";
 
 async function OverviewContent() {
   const session = await auth();
@@ -23,17 +26,16 @@ async function OverviewContent() {
 
   const userId = session.user.id;
 
-  const userWorkspaces = await db
-    .select()
-    .from(workspaces)
-    .where(eq(workspaces.userId, userId));
-
-  const recentLogs = await db
-    .select()
-    .from(auditLogs)
-    .where(eq(auditLogs.userId, userId))
-    .orderBy(desc(auditLogs.createdAt))
-    .limit(5);
+  const [userWorkspaces, recentLogs, briefing] = await Promise.all([
+    db.select().from(workspaces).where(eq(workspaces.userId, userId)),
+    db
+      .select()
+      .from(auditLogs)
+      .where(eq(auditLogs.userId, userId))
+      .orderBy(desc(auditLogs.createdAt))
+      .limit(5),
+    generateDailyBriefing(userId),
+  ]);
 
   return (
     <div className="space-y-6">
@@ -49,8 +51,9 @@ async function OverviewContent() {
               Welcome back, {session.user.name ?? "Shivam"}
             </h1>
             <p className="text-sm text-neutral-500 mt-1">
-              Manage personal focus and Alphabet Infosystems operations from one
-              secure command center.
+              {briefing.summary.openTasksCount} open task(s) •{" "}
+              {briefing.summary.activeProjectsCount} active project(s) •{" "}
+              {briefing.summary.pendingApprovalsCount} pending approval(s)
             </p>
           </div>
           <Link
@@ -60,6 +63,56 @@ async function OverviewContent() {
             <MessageSquare className="h-3.5 w-3.5" />
             <span>Open Samira Chat</span>
           </Link>
+        </div>
+      </section>
+
+      {/* Daily Intelligence Briefing & Explainable Recommendations */}
+      <section className="bg-white rounded-2xl p-5 ring-1 ring-black/[0.05] shadow-[0_1px_2px_rgba(0,0,0,0.03)] space-y-3">
+        <div className="flex items-center justify-between">
+          <div className="flex items-center gap-2">
+            <Sparkles className="h-4 w-4 text-neutral-800" />
+            <h2 className="text-sm font-semibold tracking-tight">
+              Daily Intelligence Briefing
+            </h2>
+          </div>
+          <span className="text-[11px] font-mono text-neutral-400">
+            Focus Digest
+          </span>
+        </div>
+
+        <div className="space-y-2.5">
+          {briefing.recommendations.map((rec) => (
+            <div
+              key={rec.id}
+              className="rounded-xl border border-neutral-200/80 bg-[#FAFBFD] p-3.5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3"
+            >
+              <div className="space-y-1">
+                <div className="flex items-center gap-2">
+                  <span
+                    className={`h-2 w-2 rounded-full ${
+                      rec.severity === "urgent"
+                        ? "bg-rose-500"
+                        : rec.severity === "attention"
+                        ? "bg-amber-500"
+                        : "bg-emerald-500"
+                    }`}
+                  />
+                  <p className="text-xs font-semibold text-neutral-950">
+                    {rec.title}
+                  </p>
+                </div>
+                <p className="text-[11px] text-neutral-500 pl-4">{rec.why}</p>
+              </div>
+
+              <Link
+                href={rec.href}
+                className="inline-flex items-center gap-1 rounded-lg border border-neutral-200 bg-white px-3 py-1.5 text-[11px] font-medium text-neutral-800 hover:bg-neutral-50 self-start sm:self-center shrink-0"
+              >
+                <span>{rec.actionLabel}</span>
+                <ArrowRight className="h-3 w-3" />
+              </Link>
+            </div>
+          ))}
         </div>
       </section>
 
@@ -112,26 +165,31 @@ async function OverviewContent() {
 
       {/* System Metrics */}
       <section className="grid gap-4 sm:grid-cols-3">
-        <div className="bg-white rounded-2xl p-5 ring-1 ring-black/[0.05] shadow-[0_1px_2px_rgba(0,0,0,0.03)]">
+        <Link
+          href="/dashboard/notifications"
+          className="bg-white rounded-2xl p-5 ring-1 ring-black/[0.05] shadow-[0_1px_2px_rgba(0,0,0,0.03)] hover:ring-neutral-300 transition block"
+        >
           <div className="flex items-center justify-between">
             <p className="text-xs font-medium text-neutral-500">
               Action Guardian
             </p>
-            <ShieldCheck className="h-4 w-4 text-neutral-400" />
+            <ShieldCheck className="h-4 w-4 text-neutral-700" />
           </div>
           <p className="text-2xl font-semibold tracking-tight tabular-nums mt-2">
-            0 <span className="text-xs font-normal text-neutral-400">pending</span>
+            {briefing.summary.pendingApprovalsCount}{" "}
+            <span className="text-xs font-normal text-neutral-400">pending</span>
           </p>
-          <p className="text-[11px] text-neutral-400 mt-1">
-            Approval gates activate in Phase 07
+          <p className="text-[11px] text-neutral-500 mt-1">
+            Tap to review guarded actions
           </p>
-        </div>
+        </Link>
 
-        <Link href="/dashboard/agents" className="bg-white rounded-2xl p-5 ring-1 ring-black/[0.05] shadow-[0_1px_2px_rgba(0,0,0,0.03)] hover:ring-neutral-300 transition block">
+        <Link
+          href="/dashboard/agents"
+          className="bg-white rounded-2xl p-5 ring-1 ring-black/[0.05] shadow-[0_1px_2px_rgba(0,0,0,0.03)] hover:ring-neutral-300 transition block"
+        >
           <div className="flex items-center justify-between">
-            <p className="text-xs font-medium text-neutral-500">
-              Agent Mesh
-            </p>
+            <p className="text-xs font-medium text-neutral-500">Agent Mesh</p>
             <Cpu className="h-4 w-4 text-neutral-700" />
           </div>
           <p className="text-2xl font-semibold tracking-tight tabular-nums mt-2">
@@ -153,7 +211,7 @@ async function OverviewContent() {
             ગુજરાતી • हिन्दी • EN
           </p>
           <p className="text-[11px] text-neutral-400 mt-1.5">
-            AI streaming connects in Phase 04
+            Voice &amp; AI streaming active
           </p>
         </div>
       </section>

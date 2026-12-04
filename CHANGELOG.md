@@ -2,11 +2,14 @@
 
 All notable changes to Samira will be documented in this file.
 
+## [0.10.0] - 2026-12-04
+### Added
+- Built Proactive Intelligence engine (`src/lib/proactive/briefing.ts`) and `GET /api/briefing`.
+- Added live Daily Intelligence Briefing (Focus Digest + Explainable Recommendations) and real-time counts to `/dashboard` Overview.
+
 ## [0.9.0] - 2026-12-04
 ### Added
-- Added `projects` and `knowledge_docs` (`vector(768)`) tables in `src/db/schema.ts`.
-- Built `/api/projects`, `/api/knowledge` (semantic search), and read-only `/api/github/repo` inspector.
-- Built `BusinessProjectsBoard` in `/dashboard/business` and `/dashboard/knowledge` Knowledge Center UI.
+- Added `projects`, `knowledge_docs`, `/api/projects`, `/api/knowledge`, `/api/github/repo`, and Knowledge Center UI.
 
 ## [0.8.0] - 2026-12-04
 ### Added
@@ -22,7 +25,7 @@ All notable changes to Samira will be documented in this file.
 
 ## [0.5.0] - 2026-12-04
 ### Added
-- Enabled `pgvector`, semantic retrieval, and `/dashboard/memory`.
+- Enabled `pgvector`, semantic retrieval, and `/dashboard/memory` Inspector UI.
 
 ## [0.4.0] - 2026-12-04
 ### Added
