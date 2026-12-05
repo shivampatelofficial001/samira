@@ -1,28 +1,10 @@
 import { and, eq } from "drizzle-orm";
 import { db } from "@/db";
-import { actionApprovals, tasks } from "@/db/schema";
+import { actionApprovals, tasks, workflowRuns } from "@/db/schema";
 import { recordAuditLog } from "@/lib/audit";
 
-export type RiskLevel = "low" | "medium" | "high" | "critical";
-
-export function classifyActionRisk(actionType: string): RiskLevel {
-  const normalized = actionType.toLowerCase();
-  if (normalized.includes("financial") || normalized.includes("payment")) {
-    return "critical";
-  }
-  if (
-    normalized.includes("send_email") ||
-    normalized.includes("delete") ||
-    normalized.includes("github_push") ||
-    normalized.includes("external")
-  ) {
-    return "high";
-  }
-  if (normalized.includes("workflow") || normalized.includes("update")) {
-    return "medium";
-  }
-  return "low";
-}
+import { classifyActionRisk, type RiskLevel } from "./risk";
+export { classifyActionRisk, type RiskLevel };
 
 export async function proposeGuardedAction(input: {
   userId: string;
@@ -81,7 +63,12 @@ export async function decideGuardedAction(input: {
     return null;
   }
 
-  let executionStatus = "rolled_back";
+  // Idempotency guard: prevent re-approving or toggling an already decided action
+  if (existing.approvalStatus !== "pending") {
+    return existing;
+  }
+
+  let executionStatus = "cancelled";
 
   if (input.decision === "approved") {
     if (existing.actionType === "create_task") {
@@ -97,8 +84,45 @@ export async function decideGuardedAction(input: {
         status: "pending",
       });
       executionStatus = "executed";
+    } else if (existing.actionType === "workflow_run") {
+      const runId = existing.previewPayload?.runId;
+      if (typeof runId === "string") {
+        await db
+          .update(workflowRuns)
+          .set({
+            status: "completed",
+            logs: [
+              `Approved via Action Guardian (${existing.id}) and completed.`,
+            ],
+            completedAt: new Date(),
+          })
+          .where(
+            and(
+              eq(workflowRuns.id, runId),
+              eq(workflowRuns.userId, input.userId)
+            )
+          );
+      }
+      executionStatus = "executed";
     } else {
       executionStatus = "approved_awaiting_connector";
+    }
+  } else if (existing.actionType === "workflow_run") {
+    const runId = existing.previewPayload?.runId;
+    if (typeof runId === "string") {
+      await db
+        .update(workflowRuns)
+        .set({
+          status: "failed",
+          logs: [`Rejected in Action Guardian (${existing.id}).`],
+          completedAt: new Date(),
+        })
+        .where(
+          and(
+            eq(workflowRuns.id, runId),
+            eq(workflowRuns.userId, input.userId)
+          )
+        );
     }
   }
 
@@ -112,7 +136,8 @@ export async function decideGuardedAction(input: {
     .where(
       and(
         eq(actionApprovals.id, input.approvalId),
-        eq(actionApprovals.userId, input.userId)
+        eq(actionApprovals.userId, input.userId),
+        eq(actionApprovals.approvalStatus, "pending")
       )
     )
     .returning();
@@ -133,5 +158,5 @@ export async function decideGuardedAction(input: {
     },
   });
 
-  return updated;
+  return updated ?? existing;
 }

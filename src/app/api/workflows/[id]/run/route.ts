@@ -42,7 +42,7 @@ export async function POST(
       attemptCount: 1,
       logs: needsApproval
         ? [`Workflow "${wf.name}" queued for Action Guardian approval.`]
-        : [`Workflow "${wf.name}" executed ${wf.steps.length} step(s).`],
+        : [`Workflow "${wf.name}" completed ${wf.steps.length} internal step(s).`],
       completedAt: needsApproval ? null : new Date(),
     })
     .returning();
@@ -58,7 +58,7 @@ export async function POST(
       workspaceType: wf.workspaceType as "personal" | "business",
       actionType: "workflow_run",
       title: `Execute workflow: ${wf.name}`,
-      previewPayload: { workflowId: wf.id, steps: wf.steps },
+      previewPayload: { workflowId: wf.id, runId: run.id, steps: wf.steps },
     });
   }
 

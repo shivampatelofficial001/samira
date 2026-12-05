@@ -1,12 +1,31 @@
 import NextAuth from "next-auth";
 import Credentials from "next-auth/providers/credentials";
 import { DrizzleAdapter } from "@auth/drizzle-adapter";
-import { eq } from "drizzle-orm";
+import { and, eq, gte, sql } from "drizzle-orm";
 import bcrypt from "bcryptjs";
 import { db } from "@/db";
-import { users } from "@/db/schema";
+import { auditLogs, users } from "@/db/schema";
 import { authConfig } from "@/auth.config";
 import { recordAuditLog } from "@/lib/audit";
+
+async function isLoginThrottled(email: string): Promise<boolean> {
+  try {
+    const since = new Date(Date.now() - 15 * 60_000);
+    const [row] = await db
+      .select({ count: sql<number>`count(*)::int` })
+      .from(auditLogs)
+      .where(
+        and(
+          eq(auditLogs.action, "AUTH_LOGIN_FAILED"),
+          gte(auditLogs.createdAt, since),
+          sql`${auditLogs.metadata}->>'email' = ${email}`
+        )
+      );
+    return Number(row?.count ?? 0) >= 5;
+  } catch {
+    return false;
+  }
+}
 
 export const { handlers, auth, signIn, signOut } = NextAuth({
   ...authConfig,
@@ -27,6 +46,16 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
           typeof credentials?.password === "string" ? credentials.password : "";
 
         if (!email || !password) {
+          return null;
+        }
+
+        if (await isLoginThrottled(email)) {
+          await recordAuditLog({
+            action: "AUTH_LOGIN_THROTTLED",
+            resource: "auth:credentials",
+            status: "denied",
+            metadata: { email },
+          });
           return null;
         }
 

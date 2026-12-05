@@ -5,12 +5,14 @@ import { auth } from "@/auth";
 import { db } from "@/db";
 import { tasks } from "@/db/schema";
 import { recordAuditLog } from "@/lib/audit";
+import { parseJsonBody } from "@/lib/validation";
 
 const createTaskSchema = z.object({
   workspaceType: z.enum(["personal", "business"]).default("personal"),
-  title: z.string().min(2).max(200),
-  description: z.string().max(1000).optional(),
+  title: z.string().trim().min(2).max(200),
+  description: z.string().trim().max(1000).optional(),
   priority: z.enum(["low", "medium", "high"]).default("medium"),
+  dueAt: z.string().datetime({ offset: true }).or(z.string().date()).optional(),
 });
 
 export async function GET(request: Request) {
@@ -43,10 +45,9 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
-  const body = await request.json();
-  const parsed = createTaskSchema.safeParse(body);
-  if (!parsed.success) {
-    return NextResponse.json({ error: "Invalid task payload." }, { status: 400 });
+  const parsed = await parseJsonBody(request, createTaskSchema);
+  if ("errorResponse" in parsed) {
+    return parsed.errorResponse;
   }
 
   const [created] = await db
@@ -54,9 +55,10 @@ export async function POST(request: Request) {
     .values({
       userId: session.user.id,
       workspaceType: parsed.data.workspaceType,
-      title: parsed.data.title.trim(),
-      description: parsed.data.description?.trim() ?? null,
+      title: parsed.data.title,
+      description: parsed.data.description ?? null,
       priority: parsed.data.priority,
+      dueAt: parsed.data.dueAt ? new Date(parsed.data.dueAt) : null,
       status: "pending",
     })
     .returning();

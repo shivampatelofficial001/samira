@@ -1,10 +1,14 @@
-import { NextResponse } from "next/server";
+import { after, NextResponse } from "next/server";
 import { streamText } from "ai";
 import { z } from "zod";
-import { and, eq } from "drizzle-orm";
+import { and, desc, eq } from "drizzle-orm";
 import { auth } from "@/auth";
 import { db } from "@/db";
-import { conversations, messages as messagesTable } from "@/db/schema";
+import {
+  conversations,
+  knowledgeDocs,
+  messages as messagesTable,
+} from "@/db/schema";
 import { resolveAIModel } from "@/lib/ai/provider";
 import {
   checkDailyTokenBudget,
@@ -21,6 +25,7 @@ import {
 } from "@/lib/agents/orchestrator";
 import type { AgentId } from "@/lib/agents/registry";
 import { recordAuditLog } from "@/lib/audit";
+import { parseJsonBody } from "@/lib/validation";
 
 const chatRequestSchema = z.object({
   conversationId: z.string().uuid().optional(),
@@ -35,7 +40,8 @@ const chatRequestSchema = z.object({
         content: z.string().min(1).max(16000),
       })
     )
-    .min(1),
+    .min(1)
+    .max(40),
 });
 
 export async function POST(request: Request) {
@@ -47,14 +53,9 @@ export async function POST(request: Request) {
     }
 
     const userId = session.user.id;
-    const rawBody = await request.json();
-    const parsed = chatRequestSchema.safeParse(rawBody);
-
-    if (!parsed.success) {
-      return NextResponse.json(
-        { error: "Invalid chat request payload." },
-        { status: 400 }
-      );
+    const parsed = await parseJsonBody(request, chatRequestSchema);
+    if ("errorResponse" in parsed) {
+      return parsed.errorResponse;
     }
 
     const { workspace, language, provider, agentId, messages } = parsed.data;
@@ -118,7 +119,10 @@ export async function POST(request: Request) {
       conversationId = created.id;
     } else {
       const [owned] = await db
-        .select({ id: conversations.id })
+        .select({
+          id: conversations.id,
+          workspaceType: conversations.workspaceType,
+        })
         .from(conversations)
         .where(
           and(
@@ -134,6 +138,20 @@ export async function POST(request: Request) {
           { status: 404 }
         );
       }
+
+      if (owned.workspaceType !== workspace) {
+        await recordAuditLog({
+          userId,
+          workspaceType: workspace,
+          action: "WORKSPACE_BOUNDARY_DENIED",
+          resource: `conversation:${conversationId}`,
+          status: "denied",
+        });
+        return NextResponse.json(
+          { error: "Conversation belongs to a different workspace." },
+          { status: 403 }
+        );
+      }
     }
 
     await db.insert(messagesTable).values({
@@ -143,18 +161,43 @@ export async function POST(request: Request) {
       content: latestUserMessage.content,
     });
 
-    const relevantMemories = await searchRelevantMemories({
-      userId,
-      workspaceType: workspace,
-      query: latestUserMessage.content,
-      limit: 5,
-    });
+    const [relevantMemories, workspaceDocs] = await Promise.all([
+      searchRelevantMemories({
+        userId,
+        workspaceType: workspace,
+        query: latestUserMessage.content,
+        limit: 5,
+      }),
+      db
+        .select({
+          title: knowledgeDocs.title,
+          category: knowledgeDocs.category,
+          content: knowledgeDocs.content,
+        })
+        .from(knowledgeDocs)
+        .where(
+          and(
+            eq(knowledgeDocs.userId, userId),
+            eq(knowledgeDocs.workspaceType, workspace)
+          )
+        )
+        .orderBy(desc(knowledgeDocs.updatedAt))
+        .limit(3),
+    ]);
 
     const memoryContext =
       relevantMemories.length > 0
         ? "\n\nRelevant Long-Term Memories:\n" +
           relevantMemories
             .map((m) => `- [${m.category}] ${m.title}: ${m.content}`)
+            .join("\n")
+        : "";
+
+    const knowledgeContext =
+      workspaceDocs.length > 0
+        ? "\n\nRelevant Knowledge Center Notes:\n" +
+          workspaceDocs
+            .map((d) => `- [${d.category}] ${d.title}: ${d.content.slice(0, 300)}`)
             .join("\n")
         : "";
 
@@ -167,7 +210,8 @@ export async function POST(request: Request) {
         workspace,
       }) +
       agentContext +
-      memoryContext;
+      memoryContext +
+      knowledgeContext;
 
     const result = streamText({
       model: resolved.model,
@@ -176,47 +220,50 @@ export async function POST(request: Request) {
         role: m.role,
         content: m.content,
       })),
-      onFinish: async ({ text, usage }) => {
-        if (text.trim()) {
-          await db.insert(messagesTable).values({
-            conversationId,
+      onFinish: ({ text, usage }) => {
+        after(async () => {
+          if (text.trim()) {
+            await db.insert(messagesTable).values({
+              conversationId,
+              userId,
+              role: "assistant",
+              content: text,
+              provider: resolved.provider,
+              model: resolved.modelId,
+            });
+          }
+
+          const promptTokens = usage?.inputTokens ?? 0;
+          const completionTokens = usage?.outputTokens ?? 0;
+          const totalTokens =
+            usage?.totalTokens ?? promptTokens + completionTokens;
+
+          await recordAIUsage({
             userId,
-            role: "assistant",
-            content: text,
             provider: resolved.provider,
             model: resolved.modelId,
+            promptTokens,
+            completionTokens,
+            totalTokens,
           });
-        }
 
-        const promptTokens = usage?.inputTokens ?? 0;
-        const completionTokens = usage?.outputTokens ?? 0;
-        const totalTokens = usage?.totalTokens ?? promptTokens + completionTokens;
+          await recordAgentExecution({
+            userId,
+            conversationId,
+            workspaceType: workspace,
+            agent: plan.agent,
+            intent: plan.intent,
+            status: "completed",
+            durationMs: Date.now() - startedAt,
+          });
 
-        await recordAIUsage({
-          userId,
-          provider: resolved.provider,
-          model: resolved.modelId,
-          promptTokens,
-          completionTokens,
-          totalTokens,
-        });
-
-        await recordAgentExecution({
-          userId,
-          conversationId,
-          workspaceType: workspace,
-          agent: plan.agent,
-          intent: plan.intent,
-          status: "completed",
-          durationMs: Date.now() - startedAt,
-        });
-
-        await extractAndSaveImportantMemory({
-          userId,
-          workspaceType: workspace,
-          userMessage: latestUserMessage.content,
-          conversationId,
-          provider: resolved.provider,
+          await extractAndSaveImportantMemory({
+            userId,
+            workspaceType: workspace,
+            userMessage: latestUserMessage.content,
+            conversationId,
+            provider: resolved.provider,
+          });
         });
       },
     });
@@ -226,15 +273,16 @@ export async function POST(request: Request) {
         "X-Samira-Conversation-Id": conversationId,
         "X-Samira-Provider": resolved.provider,
         "X-Samira-Model": resolved.modelId,
-        "X-Samira-Fallback": String(resolved.fallbackUsed),
         "X-Samira-Agent-Id": plan.agent.id,
         "X-Samira-Agent-Name": plan.agent.name,
+        "X-Samira-Fallback": String(resolved.fallbackUsed),
       },
     });
   } catch (error) {
     console.error("[ChatAPI] Error:", error);
-    const message =
-      error instanceof Error ? error.message : "Failed to generate response.";
-    return NextResponse.json({ error: message }, { status: 500 });
+    return NextResponse.json(
+      { error: "Unable to process chat request right now." },
+      { status: 500 }
+    );
   }
 }

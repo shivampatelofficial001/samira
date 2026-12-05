@@ -5,6 +5,7 @@ import { auth } from "@/auth";
 import { db } from "@/db";
 import { projects } from "@/db/schema";
 import { recordAuditLog } from "@/lib/audit";
+import { isSafeGithubRepo, parseJsonBody } from "@/lib/validation";
 
 const createProjectSchema = z.object({
   name: z.string().min(2).max(160),
@@ -47,13 +48,10 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
-  const body = await request.json();
-  const parsed = createProjectSchema.safeParse(body);
-  if (!parsed.success) {
-    return NextResponse.json(
-      { error: "Invalid project payload." },
-      { status: 400 }
-    );
+  const parsed = await parseJsonBody(request, createProjectSchema);
+  if ("errorResponse" in parsed) return parsed.errorResponse;
+  if (parsed.data.githubRepo && !isSafeGithubRepo(parsed.data.githubRepo)) {
+    return NextResponse.json({ error: "Invalid GitHub repo format." }, { status: 400 });
   }
 
   const [created] = await db

@@ -1,10 +1,18 @@
 import { NextResponse } from "next/server";
+import { and, eq, gte, sql } from "drizzle-orm";
 import { z } from "zod";
+import { db } from "@/db";
+import { auditLogs } from "@/db/schema";
 
 const uuidSchema = z.string().uuid();
 
 export function isValidUuid(value: string): boolean {
   return uuidSchema.safeParse(value).success;
+}
+
+export function isSafeGithubRepo(repo: string): boolean {
+  if (!repo || repo.includes("..")) return false;
+  return /^[a-zA-Z0-9_.-]+\/[a-zA-Z0-9_.-]+$/.test(repo);
 }
 
 export async function parseJsonBody<T>(
@@ -36,22 +44,28 @@ export async function parseJsonBody<T>(
   return { data: parsed.data };
 }
 
-const rateBuckets = new Map<string, { count: number; resetAt: number }>();
+export async function checkDbRateLimit(params: {
+  action: string;
+  ipAddress?: string;
+  maxAttempts: number;
+  windowMinutes: number;
+}): Promise<boolean> {
+  try {
+    const since = new Date(Date.now() - params.windowMinutes * 60_000);
+    const conditions = [
+      eq(auditLogs.action, params.action),
+      gte(auditLogs.createdAt, since),
+    ];
+    if (params.ipAddress) {
+      conditions.push(eq(auditLogs.ipAddress, params.ipAddress));
+    }
+    const [row] = await db
+      .select({ count: sql<number>`count(*)::int` })
+      .from(auditLogs)
+      .where(and(...conditions));
 
-export function checkRateLimit(
-  key: string,
-  maxRequests = 10,
-  windowMs = 60_000
-): boolean {
-  const now = Date.now();
-  const existing = rateBuckets.get(key);
-  if (!existing || existing.resetAt < now) {
-    rateBuckets.set(key, { count: 1, resetAt: now + windowMs });
+    return Number(row?.count ?? 0) < params.maxAttempts;
+  } catch {
     return true;
   }
-  if (existing.count >= maxRequests) {
-    return false;
-  }
-  existing.count += 1;
-  return true;
 }

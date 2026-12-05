@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { auth } from "@/auth";
+import { isSafeGithubRepo } from "@/lib/validation";
 
 export async function GET(request: Request) {
   const session = await auth();
@@ -10,7 +11,7 @@ export async function GET(request: Request) {
   const { searchParams } = new URL(request.url);
   const repo = searchParams.get("repo")?.trim() ?? "";
 
-  if (!/^[a-zA-Z0-9_.-]+\/[a-zA-Z0-9_.-]+$/.test(repo)) {
+  if (!isSafeGithubRepo(repo)) {
     return NextResponse.json(
       { error: "Provide repo in owner/name format." },
       { status: 400 }

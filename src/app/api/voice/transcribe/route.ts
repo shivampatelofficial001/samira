@@ -26,6 +26,9 @@ export async function POST(request: Request) {
       );
     }
 
+    if (audioFile.size > 5 * 1024 * 1024) {
+      return NextResponse.json({ error: "Audio file exceeds 5MB limit." }, { status: 413 });
+    }
     const buffer = Buffer.from(await audioFile.arrayBuffer());
     const res = await fetch(
       `https://api.cloudflare.com/client/v4/accounts/${cfAccountId}/ai/run/@cf/openai/whisper`,
