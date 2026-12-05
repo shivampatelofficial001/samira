@@ -118,7 +118,7 @@ export function WorkspaceTaskBoard({
           <button
             type="submit"
             disabled={saving || !title.trim()}
-            className="inline-flex items-center gap-1.5 rounded-xl bg-neutral-950 text-white px-3.5 py-2 text-xs font-medium disabled:opacity-50"
+            className="inline-flex items-center gap-1.5 rounded-xl bg-[#0051DF] hover:bg-[#0044BD] shadow-[0_6px_18px_rgba(0,81,223,0.22)] text-white px-3.5 py-2 text-xs font-medium disabled:opacity-50"
           >
             <Plus className="h-3.5 w-3.5" />
             <span>Add</span>

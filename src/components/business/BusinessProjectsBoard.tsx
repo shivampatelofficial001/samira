@@ -144,7 +144,7 @@ export function BusinessProjectsBoard() {
         <button
           type="button"
           onClick={() => setShowForm((v) => !v)}
-          className="inline-flex items-center gap-1 rounded-xl bg-neutral-950 text-white px-3 py-1.5 text-xs font-medium"
+          className="inline-flex items-center gap-1 rounded-xl bg-[#0051DF] hover:bg-[#0044BD] shadow-[0_6px_18px_rgba(0,81,223,0.22)] text-white px-3 py-1.5 text-xs font-medium"
         >
           <Plus className="h-3.5 w-3.5" />
           <span>New Project</span>
@@ -202,7 +202,7 @@ export function BusinessProjectsBoard() {
             <button
               type="submit"
               disabled={saving}
-              className="rounded-lg bg-neutral-950 text-white px-3.5 py-1.5 text-xs font-medium"
+              className="rounded-lg bg-[#0051DF] hover:bg-[#0044BD] shadow-[0_6px_18px_rgba(0,81,223,0.22)] text-white px-3.5 py-1.5 text-xs font-medium"
             >
               {saving ? "Saving..." : "Save Project"}
             </button>

@@ -75,7 +75,7 @@ async function OverviewContent() {
       {/* 2x2 Pastel Stat Cards Grid */}
       <section
         aria-label="Workspace Summary"
-        className="grid grid-cols-2 gap-3.5 items-stretch"
+        className="grid grid-cols-2 lg:grid-cols-4 gap-3.5 items-stretch"
       >
         {/* My Tasks (Sky Blue Tint) */}
         <article className="h-full bg-[#EFF0FF]/90 backdrop-blur-xl border border-white rounded-[22px] p-4 shadow-[0_12px_32px_-8px_rgba(47,107,255,0.08)] flex flex-col justify-between gap-2">

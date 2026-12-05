@@ -18,7 +18,7 @@ export default function HomePage() {
         <div className="flex flex-col sm:flex-row gap-2.5 pt-2">
           <Link
             href="/dashboard"
-            className="flex-1 rounded-lg bg-neutral-900 text-white py-2.5 px-4 text-sm font-medium hover:bg-neutral-800 transition"
+            className="flex-1 rounded-lg bg-[#0051DF] text-white py-2.5 px-4 text-sm font-medium hover:bg-[#0044BD] transition"
           >
             Open Command Center
           </Link>

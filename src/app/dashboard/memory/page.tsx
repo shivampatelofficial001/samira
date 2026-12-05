@@ -139,7 +139,7 @@ export default function MemoryPage() {
         <button
           type="button"
           onClick={openNewForm}
-          className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-neutral-950 text-white px-3.5 py-2 text-xs font-medium shadow-sm hover:bg-neutral-800 transition"
+          className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-[#0051DF] hover:bg-[#0044BD] shadow-[0_6px_18px_rgba(0,81,223,0.22)] text-white px-3.5 py-2 text-xs font-medium shadow-sm hover:bg-[#0044BD] transition"
         >
           <Plus className="h-3.5 w-3.5" />
           <span>Add Memory</span>
@@ -263,7 +263,7 @@ export default function MemoryPage() {
             <button
               type="submit"
               disabled={saving}
-              className="rounded-lg bg-neutral-950 text-white px-4 py-2 text-xs font-medium disabled:opacity-50"
+              className="rounded-lg bg-[#0051DF] hover:bg-[#0044BD] shadow-[0_6px_18px_rgba(0,81,223,0.22)] text-white px-4 py-2 text-xs font-medium disabled:opacity-50"
             >
               {saving ? "Saving..." : "Save Memory"}
             </button>

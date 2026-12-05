@@ -85,6 +85,19 @@ export default function ChatPage() {
   const [activeAgent, setActiveAgent] = useState<string | null>(null);
   const [fallbackNotice, setFallbackNotice] = useState<string | null>(null);
   const [input, setInput] = useState("");
+
+  useEffect(() => {
+    let active = true;
+    const q = new URLSearchParams(window.location.search).get("q");
+    if (q) {
+      Promise.resolve().then(() => {
+        if (active) setInput(q);
+      });
+    }
+    return () => {
+      active = false;
+    };
+  }, []);
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [streaming, setStreaming] = useState(false);
   const [listening, setListening] = useState(false);
@@ -364,17 +377,17 @@ export default function ChatPage() {
       : ["cloudflare", "google", "groq"];
 
   return (
-    <div className="relative flex flex-col h-[calc(100dvh-13.5rem)] md:h-[calc(100vh-5rem)] bg-white rounded-2xl border border-[#CCE9FF] shadow-[0_6px_24px_-6px_rgba(21,121,230,0.12)] overflow-hidden">
+    <div className="relative flex flex-col h-[calc(100dvh-13.5rem)] md:h-[calc(100vh-5rem)] bg-white rounded-2xl border border-[#C3C6D7] shadow-[0_6px_24px_-6px_rgba(0,81,223,0.12)] overflow-hidden">
       {/* Top Controls Bar */}
-      <div className="px-3.5 py-2.5 border-b border-[#CCE9FF]/70 flex flex-wrap items-center justify-between gap-2 bg-white">
-        <div className="inline-flex rounded-xl bg-[#EEF6FF] p-1 border border-[#CCE9FF]/60">
+      <div className="px-3.5 py-2.5 border-b border-[#C3C6D7]/70 flex flex-wrap items-center justify-between gap-2 bg-white">
+        <div className="inline-flex rounded-xl bg-[#EFF0FF] p-1 border border-[#C3C6D7]/60">
           <button
             type="button"
             onClick={() => setWorkspace("personal")}
             className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-xs font-semibold transition ${
               workspace === "personal"
-                ? "bg-[#1579E6] text-white shadow-sm"
-                : "text-[#0D3E7C]/70 hover:text-[#0A1F44]"
+                ? "bg-[#0051DF] text-white shadow-sm"
+                : "text-[#434655]/70 hover:text-[#0B1C30]"
             }`}
           >
             <User className="h-3 w-3" />
@@ -385,8 +398,8 @@ export default function ChatPage() {
             onClick={() => setWorkspace("business")}
             className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-xs font-semibold transition ${
               workspace === "business"
-                ? "bg-[#1579E6] text-white shadow-sm"
-                : "text-[#0D3E7C]/70 hover:text-[#0A1F44]"
+                ? "bg-[#0051DF] text-white shadow-sm"
+                : "text-[#434655]/70 hover:text-[#0B1C30]"
             }`}
           >
             <Briefcase className="h-3 w-3" />
@@ -395,7 +408,7 @@ export default function ChatPage() {
         </div>
 
         <div className="flex items-center gap-1.5">
-          <div className="inline-flex rounded-xl bg-[#EEF6FF] p-1 border border-[#CCE9FF]/60">
+          <div className="inline-flex rounded-xl bg-[#EFF0FF] p-1 border border-[#C3C6D7]/60">
             {displayedProviders.map((p) => {
               const enabled = availableProviders.includes(p);
               return (
@@ -406,8 +419,8 @@ export default function ChatPage() {
                   onClick={() => setProvider(p)}
                   className={`rounded-lg px-2 py-1 text-[11px] font-semibold transition ${
                     provider === p
-                      ? "bg-white text-[#0A1F44] shadow-sm"
-                      : "text-[#0D3E7C]/65 hover:text-[#0A1F44]"
+                      ? "bg-white text-[#0B1C30] shadow-sm"
+                      : "text-[#434655]/65 hover:text-[#0B1C30]"
                   } disabled:opacity-40`}
                 >
                   {providerLabels[p]}
@@ -416,7 +429,7 @@ export default function ChatPage() {
             })}
           </div>
 
-          <div className="inline-flex rounded-xl bg-[#EEF6FF] p-1 border border-[#CCE9FF]/60">
+          <div className="inline-flex rounded-xl bg-[#EFF0FF] p-1 border border-[#C3C6D7]/60">
             {(
               [
                 { code: "gu", label: "ગુજ" },
@@ -430,8 +443,8 @@ export default function ChatPage() {
                 onClick={() => setLanguage(item.code)}
                 className={`rounded-lg px-2 py-1 text-[11px] font-semibold transition ${
                   language === item.code
-                    ? "bg-white text-[#0A1F44] shadow-sm"
-                    : "text-[#0D3E7C]/65 hover:text-[#0A1F44]"
+                    ? "bg-white text-[#0B1C30] shadow-sm"
+                    : "text-[#434655]/65 hover:text-[#0B1C30]"
                 }`}
               >
                 {item.label}
@@ -449,7 +462,7 @@ export default function ChatPage() {
             className={`h-7 w-7 rounded-lg border flex items-center justify-center transition ${
               autoSpeak
                 ? "border-[#9671F6] bg-[#9671F6] text-white"
-                : "border-[#CCE9FF] bg-white text-[#0D3E7C]"
+                : "border-[#C3C6D7] bg-white text-[#434655]"
             }`}
           >
             {autoSpeak ? (
@@ -463,7 +476,7 @@ export default function ChatPage() {
             type="button"
             onClick={openHistoryDrawer}
             aria-label="Conversation history"
-            className="h-7 w-7 rounded-lg border border-[#CCE9FF] bg-white flex items-center justify-center text-[#0D3E7C] hover:bg-[#EEF6FF]"
+            className="h-7 w-7 rounded-lg border border-[#C3C6D7] bg-white flex items-center justify-center text-[#434655] hover:bg-[#EFF0FF]"
           >
             <History className="h-3.5 w-3.5" />
           </button>
@@ -472,7 +485,7 @@ export default function ChatPage() {
             type="button"
             onClick={startNewChat}
             aria-label="New conversation"
-            className="h-7 w-7 rounded-lg border border-[#CCE9FF] bg-white flex items-center justify-center text-[#0D3E7C] hover:bg-[#EEF6FF]"
+            className="h-7 w-7 rounded-lg border border-[#C3C6D7] bg-white flex items-center justify-center text-[#434655] hover:bg-[#EFF0FF]"
           >
             <Plus className="h-3.5 w-3.5" />
           </button>
@@ -485,7 +498,7 @@ export default function ChatPage() {
           className={`px-4 py-1.5 border-b flex items-center justify-between text-[11px] ${
             tokenInfo.warning80
               ? "bg-amber-50 border-amber-200 text-amber-800"
-              : "bg-[#F4F8FF] border-[#CCE9FF]/50 text-[#0D3E7C]/75"
+              : "bg-[#F2F3FF] border-[#C3C6D7]/50 text-[#434655]/75"
           }`}
         >
           <span className="truncate">
@@ -507,18 +520,18 @@ export default function ChatPage() {
       )}
 
       {/* Messages Area */}
-      <div className="flex-1 overflow-y-auto p-4 sm:p-6 space-y-4 bg-[#F4F8FF]">
+      <div className="flex-1 overflow-y-auto p-4 sm:p-6 space-y-4 bg-[#F2F3FF]">
         {messages.length === 0 ? (
           <div className="h-full flex flex-col items-center justify-center text-center px-4">
-            <div className="h-12 w-12 rounded-2xl bg-gradient-to-br from-[#9671F6] to-[#1579E6] text-white flex items-center justify-center shadow-[0_6px_18px_rgba(150,113,246,0.3)] mb-4">
+            <div className="h-12 w-12 rounded-2xl bg-gradient-to-br from-[#9671F6] to-[#0051DF] text-white flex items-center justify-center shadow-[0_6px_18px_rgba(150,113,246,0.3)] mb-4">
               <Sparkles className="h-5 w-5" />
             </div>
-            <h2 className="text-base font-bold tracking-tight text-[#0A1F44]">
+            <h2 className="text-base font-bold tracking-tight text-[#0B1C30]">
               How can Samira help today?
             </h2>
-            <p className="text-xs text-[#0D3E7C]/70 mt-1 max-w-sm leading-relaxed">
+            <p className="text-xs text-[#434655]/70 mt-1 max-w-sm leading-relaxed">
               Active context:{" "}
-              <span className="font-semibold text-[#1579E6]">
+              <span className="font-semibold text-[#0051DF]">
                 {workspace === "business"
                   ? "Alphabet Infosystems"
                   : "Personal Workspace"}
@@ -531,7 +544,7 @@ export default function ChatPage() {
                   key={prompt}
                   type="button"
                   onClick={() => void sendText(prompt)}
-                  className="text-left rounded-xl bg-white px-3.5 py-2.5 text-xs font-medium text-[#0A1F44] border border-[#CCE9FF] hover:border-[#1579E6] hover:bg-[#EEF6FF] transition"
+                  className="text-left rounded-xl bg-white px-3.5 py-2.5 text-xs font-medium text-[#0B1C30] border border-[#C3C6D7] hover:border-[#0051DF] hover:bg-[#EFF0FF] transition"
                 >
                   {prompt}
                 </button>
@@ -549,8 +562,8 @@ export default function ChatPage() {
               <div
                 className={`max-w-[85%] sm:max-w-[75%] rounded-2xl px-4 py-2.5 text-sm leading-relaxed whitespace-pre-wrap ${
                   m.role === "user"
-                    ? "bg-[#1579E6] text-white shadow-[0_2px_8px_rgba(21,121,230,0.25)]"
-                    : "bg-white text-[#0A1F44] border border-[#CCE9FF] shadow-[0_1px_3px_rgba(10,31,68,0.04)]"
+                    ? "bg-[#0051DF] text-white shadow-[0_2px_8px_rgba(0,81,223,0.25)]"
+                    : "bg-white text-[#0B1C30] border border-[#C3C6D7] shadow-[0_1px_3px_rgba(11,28,48,0.04)]"
                 }`}
               >
                 {m.content || (streaming ? "..." : "")}
@@ -559,7 +572,7 @@ export default function ChatPage() {
                     type="button"
                     onClick={() => speakText(m.content, language)}
                     aria-label="Speak response"
-                    className="ml-2 inline-flex align-middle text-[#9671F6] hover:text-[#1579E6]"
+                    className="ml-2 inline-flex align-middle text-[#9671F6] hover:text-[#0051DF]"
                   >
                     <Volume2 className="h-3.5 w-3.5" />
                   </button>
@@ -579,9 +592,9 @@ export default function ChatPage() {
       {/* Floating Composer */}
       <form
         onSubmit={handleSubmit}
-        className="p-3 bg-white border-t border-[#CCE9FF]/70"
+        className="p-3 bg-white border-t border-[#C3C6D7]/70"
       >
-        <div className="flex items-center gap-2 rounded-2xl border border-[#CCE9FF] bg-[#F4F8FF] px-3 py-1.5 focus-within:border-[#1579E6] focus-within:bg-white transition">
+        <div className="flex items-center gap-2 rounded-2xl border border-[#C3C6D7] bg-[#F2F3FF] px-3 py-1.5 focus-within:border-[#0051DF] focus-within:bg-white transition">
           <button
             type="button"
             onClick={toggleVoiceInput}
@@ -589,7 +602,7 @@ export default function ChatPage() {
             className={`h-8 w-8 rounded-xl flex items-center justify-center transition shrink-0 ${
               listening
                 ? "bg-[#DC2626] text-white"
-                : "text-[#0D3E7C] hover:bg-[#CCE9FF]/50"
+                : "text-[#434655] hover:bg-[#C3C6D7]/50"
             }`}
           >
             {listening ? (
@@ -613,13 +626,13 @@ export default function ChatPage() {
                 ? "Samira से कुछ भी पूछें..."
                 : "Ask Samira anything..."
             }
-            className="flex-1 bg-transparent py-1.5 text-sm text-[#0A1F44] outline-none placeholder:text-[#0D3E7C]/45 disabled:opacity-60"
+            className="flex-1 bg-transparent py-1.5 text-sm text-[#0B1C30] outline-none placeholder:text-[#434655]/45 disabled:opacity-60"
           />
 
           <button
             type="submit"
             disabled={streaming || !input.trim()}
-            className="h-8 w-8 rounded-xl bg-[#1579E6] text-white flex items-center justify-center hover:bg-[#0D3E7C] disabled:opacity-40 transition shrink-0"
+            className="h-8 w-8 rounded-xl bg-[#0051DF] text-white flex items-center justify-center hover:bg-[#434655] disabled:opacity-40 transition shrink-0"
             aria-label="Send message"
           >
             <ArrowUp className="h-4 w-4" />
@@ -630,30 +643,30 @@ export default function ChatPage() {
       {/* Saved Conversations History Drawer */}
       {historyOpen && (
         <div
-          className="absolute inset-0 z-30 bg-[#0A1F44]/25 backdrop-blur-xs flex justify-end"
+          className="absolute inset-0 z-30 bg-[#0B1C30]/25 backdrop-blur-xs flex justify-end"
           onClick={() => setHistoryOpen(false)}
         >
           <div
-            className="w-72 sm:w-80 bg-white h-full border-l border-[#CCE9FF] flex flex-col shadow-xl"
+            className="w-72 sm:w-80 bg-white h-full border-l border-[#C3C6D7] flex flex-col shadow-xl"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="px-4 py-3 border-b border-[#CCE9FF]/70 flex items-center justify-between bg-[#F4F8FF]">
-              <h3 className="text-xs font-bold uppercase tracking-wider text-[#0D3E7C]">
+            <div className="px-4 py-3 border-b border-[#C3C6D7]/70 flex items-center justify-between bg-[#F2F3FF]">
+              <h3 className="text-xs font-bold uppercase tracking-wider text-[#434655]">
                 Saved Conversations
               </h3>
               <button
                 type="button"
                 onClick={() => setHistoryOpen(false)}
-                className="text-[#0D3E7C]/70"
+                className="text-[#434655]/70"
               >
                 <X className="h-4 w-4" />
               </button>
             </div>
             <div className="flex-1 overflow-y-auto p-2.5 space-y-1.5">
               {loadingHistory ? (
-                <p className="text-xs text-[#0D3E7C]/60 p-3">Loading...</p>
+                <p className="text-xs text-[#434655]/60 p-3">Loading...</p>
               ) : historyList.length === 0 ? (
-                <p className="text-xs text-[#0D3E7C]/60 p-3">
+                <p className="text-xs text-[#434655]/60 p-3">
                   No saved conversations yet.
                 </p>
               ) : (
@@ -662,8 +675,8 @@ export default function ChatPage() {
                     key={conv.id}
                     className={`rounded-xl border p-2.5 flex items-center justify-between gap-2 ${
                       conv.id === conversationId
-                        ? "border-[#1579E6] bg-[#EEF6FF]"
-                        : "border-[#CCE9FF]/70 hover:bg-[#F4F8FF]"
+                        ? "border-[#0051DF] bg-[#EFF0FF]"
+                        : "border-[#C3C6D7]/70 hover:bg-[#F2F3FF]"
                     }`}
                   >
                     <button
@@ -671,10 +684,10 @@ export default function ChatPage() {
                       onClick={() => void loadConversation(conv.id)}
                       className="text-left min-w-0 flex-1"
                     >
-                      <p className="text-xs font-semibold text-[#0A1F44] truncate">
+                      <p className="text-xs font-semibold text-[#0B1C30] truncate">
                         {conv.title}
                       </p>
-                      <p className="text-[10px] text-[#0D3E7C]/65 uppercase mt-0.5">
+                      <p className="text-[10px] text-[#434655]/65 uppercase mt-0.5">
                         {conv.workspaceType} • {conv.language}
                       </p>
                     </button>
@@ -682,7 +695,7 @@ export default function ChatPage() {
                       type="button"
                       onClick={() => void deleteConversation(conv.id)}
                       aria-label="Delete conversation"
-                      className="text-[#0D3E7C]/50 hover:text-[#DC2626] p-1"
+                      className="text-[#434655]/50 hover:text-[#DC2626] p-1"
                     >
                       <Trash2 className="h-3.5 w-3.5" />
                     </button>

@@ -59,25 +59,25 @@ export default function SettingsPage() {
   return (
     <div className="space-y-6">
       <div>
-        <span className="inline-flex items-center gap-1.5 text-xs font-medium text-[#0D3E7C]/70">
-          <Settings className="h-3.5 w-3.5 text-[#1579E6]" /> System Settings
+        <span className="inline-flex items-center gap-1.5 text-xs font-medium text-[#434655]/70">
+          <Settings className="h-3.5 w-3.5 text-[#0051DF]" /> System Settings
         </span>
-        <h1 className="text-2xl font-bold tracking-tight text-[#0A1F44] mt-1">
+        <h1 className="text-2xl font-bold tracking-tight text-[#0B1C30] mt-1">
           Account &amp; Language Preferences
         </h1>
       </div>
 
       {loading ? (
-        <div className="bg-white rounded-2xl p-6 text-xs text-[#0D3E7C]/70 border border-[#CCE9FF]">
+        <div className="bg-white rounded-2xl p-6 text-xs text-[#434655]/70 border border-[#C3C6D7]">
           Loading profile...
         </div>
       ) : (
         <form
           onSubmit={handleSave}
-          className="bg-white rounded-2xl p-6 border border-[#CCE9FF] shadow-[0_2px_12px_rgba(10,31,68,0.04)] space-y-4 max-w-xl"
+          className="bg-white rounded-2xl p-6 border border-[#C3C6D7] shadow-[0_2px_12px_rgba(11,28,48,0.04)] space-y-4 max-w-xl"
         >
           <div>
-            <label className="block text-xs font-semibold text-[#0D3E7C] mb-1">
+            <label className="block text-xs font-semibold text-[#434655] mb-1">
               Display Name
             </label>
             <input
@@ -86,40 +86,40 @@ export default function SettingsPage() {
               minLength={2}
               value={name}
               onChange={(e) => setName(e.target.value)}
-              className="w-full rounded-xl border border-[#CCE9FF] bg-[#F4F8FF] px-3.5 py-2 text-sm text-[#0A1F44] outline-none focus:border-[#1579E6] focus:bg-white"
+              className="w-full rounded-xl border border-[#C3C6D7] bg-[#F2F3FF] px-3.5 py-2 text-sm text-[#0B1C30] outline-none focus:border-[#0051DF] focus:bg-white"
             />
           </div>
 
           <div className="grid gap-4 sm:grid-cols-2">
             <div>
-              <label className="block text-xs font-semibold text-[#0D3E7C] mb-1">
+              <label className="block text-xs font-semibold text-[#434655] mb-1">
                 Email
               </label>
               <input
                 type="text"
                 disabled
                 value={email}
-                className="w-full rounded-xl border border-[#CCE9FF]/60 bg-zinc-50 px-3.5 py-2 text-sm text-zinc-500"
+                className="w-full rounded-xl border border-[#C3C6D7]/60 bg-zinc-50 px-3.5 py-2 text-sm text-zinc-500"
               />
             </div>
             <div>
-              <label className="block text-xs font-semibold text-[#0D3E7C] mb-1">
+              <label className="block text-xs font-semibold text-[#434655] mb-1">
                 Access Role
               </label>
               <input
                 type="text"
                 disabled
                 value={role.toUpperCase()}
-                className="w-full rounded-xl border border-[#CCE9FF]/60 bg-zinc-50 px-3.5 py-2 text-sm font-mono text-zinc-600"
+                className="w-full rounded-xl border border-[#C3C6D7]/60 bg-zinc-50 px-3.5 py-2 text-sm font-mono text-zinc-600"
               />
             </div>
           </div>
 
           <div>
-            <label className="block text-xs font-semibold text-[#0D3E7C] mb-1.5">
+            <label className="block text-xs font-semibold text-[#434655] mb-1.5">
               Default Samira Language
             </label>
-            <div className="inline-flex rounded-xl bg-[#EEF6FF] p-1 border border-[#CCE9FF]">
+            <div className="inline-flex rounded-xl bg-[#EFF0FF] p-1 border border-[#C3C6D7]">
               {(
                 [
                   { code: "gu", label: "ગુજરાતી" },
@@ -133,8 +133,8 @@ export default function SettingsPage() {
                   onClick={() => setPreferredLanguage(lang.code)}
                   className={`rounded-lg px-3.5 py-1.5 text-xs font-semibold transition ${
                     preferredLanguage === lang.code
-                      ? "bg-[#1579E6] text-white shadow-sm"
-                      : "text-[#0D3E7C]/70 hover:text-[#0A1F44]"
+                      ? "bg-[#0051DF] text-white shadow-sm"
+                      : "text-[#434655]/70 hover:text-[#0B1C30]"
                   }`}
                 >
                   {lang.label}
@@ -155,7 +155,7 @@ export default function SettingsPage() {
             <button
               type="submit"
               disabled={saving}
-              className="rounded-xl bg-[#1579E6] text-white px-4 py-2.5 text-xs font-semibold hover:bg-[#0D3E7C] disabled:opacity-50 transition"
+              className="rounded-xl bg-[#0051DF] text-white px-4 py-2.5 text-xs font-semibold hover:bg-[#434655] disabled:opacity-50 transition"
             >
               {saving ? "Saving..." : "Save Changes"}
             </button>

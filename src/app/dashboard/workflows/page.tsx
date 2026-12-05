@@ -85,13 +85,13 @@ export default function WorkflowsPage() {
   return (
     <div className="space-y-6">
       <div>
-        <span className="inline-flex items-center gap-1.5 text-xs font-medium text-[#0D3E7C]/70">
-          <Workflow className="h-3.5 w-3.5 text-[#1579E6]" /> Workflow Engine
+        <span className="inline-flex items-center gap-1.5 text-xs font-medium text-[#434655]/70">
+          <Workflow className="h-3.5 w-3.5 text-[#0051DF]" /> Workflow Engine
         </span>
-        <h1 className="text-2xl font-bold tracking-tight text-[#0A1F44] mt-0.5">
+        <h1 className="text-2xl font-bold tracking-tight text-[#0B1C30] mt-0.5">
           Automated Workflows
         </h1>
-        <p className="text-sm text-[#0D3E7C]/75 mt-1">
+        <p className="text-sm text-[#434655]/75 mt-1">
           Build controlled multi-step workflows with Action Guardian approval
           checkpoints.
         </p>
@@ -99,9 +99,9 @@ export default function WorkflowsPage() {
 
       <form
         onSubmit={handleCreate}
-        className="bg-white rounded-2xl p-5 border border-[#CCE9FF] space-y-3"
+        className="bg-white rounded-2xl p-5 border border-[#C3C6D7] space-y-3"
       >
-        <h2 className="text-sm font-semibold text-[#0A1F44]">
+        <h2 className="text-sm font-semibold text-[#0B1C30]">
           Create New Workflow
         </h2>
         <div className="grid gap-2.5 sm:grid-cols-2">
@@ -111,7 +111,7 @@ export default function WorkflowsPage() {
             value={name}
             onChange={(e) => setName(e.target.value)}
             placeholder="Workflow Name (e.g., Weekly Client Digest)"
-            className="rounded-xl border border-[#CCE9FF] bg-[#F4F8FF] px-3 py-2 text-sm outline-none focus:border-[#1579E6] focus:bg-white"
+            className="rounded-xl border border-[#C3C6D7] bg-[#F2F3FF] px-3 py-2 text-sm outline-none focus:border-[#0051DF] focus:bg-white"
           />
           <input
             type="text"
@@ -119,23 +119,23 @@ export default function WorkflowsPage() {
             value={stepAction}
             onChange={(e) => setStepAction(e.target.value)}
             placeholder="Primary Step (e.g., Summarize open tasks)"
-            className="rounded-xl border border-[#CCE9FF] bg-[#F4F8FF] px-3 py-2 text-sm outline-none focus:border-[#1579E6] focus:bg-white"
+            className="rounded-xl border border-[#C3C6D7] bg-[#F2F3FF] px-3 py-2 text-sm outline-none focus:border-[#0051DF] focus:bg-white"
           />
         </div>
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <label className="inline-flex items-center gap-2 text-xs text-[#0D3E7C]">
+          <label className="inline-flex items-center gap-2 text-xs text-[#434655]">
             <input
               type="checkbox"
               checked={requiresApproval}
               onChange={(e) => setRequiresApproval(e.target.checked)}
-              className="rounded border-[#CCE9FF]"
+              className="rounded border-[#C3C6D7]"
             />
             Require Action Guardian approval before execution
           </label>
           <button
             type="submit"
             disabled={saving}
-            className="inline-flex items-center gap-1.5 rounded-xl bg-[#1579E6] text-white px-4 py-2 text-xs font-semibold hover:bg-[#0D3E7C]"
+            className="inline-flex items-center gap-1.5 rounded-xl bg-[#0051DF] text-white px-4 py-2 text-xs font-semibold hover:bg-[#434655]"
           >
             <Plus className="h-3.5 w-3.5" />
             <span>{saving ? "Creating..." : "Create Workflow"}</span>
@@ -144,28 +144,28 @@ export default function WorkflowsPage() {
       </form>
 
       {loading ? (
-        <div className="bg-white rounded-2xl p-6 text-xs text-[#0D3E7C]/70 border border-[#CCE9FF]">
+        <div className="bg-white rounded-2xl p-6 text-xs text-[#434655]/70 border border-[#C3C6D7]">
           Loading workflows...
         </div>
       ) : (
         <div className="grid gap-4 sm:grid-cols-2">
-          <div className="bg-white rounded-2xl p-5 border border-[#CCE9FF] space-y-3">
-            <h2 className="text-sm font-semibold text-[#0A1F44]">
+          <div className="bg-white rounded-2xl p-5 border border-[#C3C6D7] space-y-3">
+            <h2 className="text-sm font-semibold text-[#0B1C30]">
               Configured Workflows
             </h2>
             {workflows.length === 0 ? (
-              <p className="text-xs text-[#0D3E7C]/60">No workflows yet.</p>
+              <p className="text-xs text-[#434655]/60">No workflows yet.</p>
             ) : (
               workflows.map((wf) => (
                 <div
                   key={wf.id}
-                  className="rounded-xl border border-[#CCE9FF]/70 bg-[#F4F8FF] p-3.5 flex items-center justify-between gap-2"
+                  className="rounded-xl border border-[#C3C6D7]/70 bg-[#F2F3FF] p-3.5 flex items-center justify-between gap-2"
                 >
                   <div className="min-w-0">
-                    <p className="text-xs font-semibold text-[#0A1F44] truncate">
+                    <p className="text-xs font-semibold text-[#0B1C30] truncate">
                       {wf.name}
                     </p>
-                    <p className="text-[11px] text-[#0D3E7C]/70 truncate">
+                    <p className="text-[11px] text-[#434655]/70 truncate">
                       {wf.steps[0]?.action ?? "1 step"} •{" "}
                       {wf.requiresApproval === 1 ? "Approval gated" : "Auto"}
                     </p>
@@ -173,7 +173,7 @@ export default function WorkflowsPage() {
                   <button
                     type="button"
                     onClick={() => handleRun(wf.id)}
-                    className="inline-flex items-center gap-1 rounded-lg bg-[#1579E6] text-white px-2.5 py-1.5 text-[11px] font-semibold shrink-0"
+                    className="inline-flex items-center gap-1 rounded-lg bg-[#0051DF] text-white px-2.5 py-1.5 text-[11px] font-semibold shrink-0"
                   >
                     <Play className="h-3 w-3" />
                     <span>Run</span>
@@ -183,26 +183,26 @@ export default function WorkflowsPage() {
             )}
           </div>
 
-          <div className="bg-white rounded-2xl p-5 border border-[#CCE9FF] space-y-3">
+          <div className="bg-white rounded-2xl p-5 border border-[#C3C6D7] space-y-3">
             <div className="flex items-center gap-2">
-              <ShieldCheck className="h-4 w-4 text-[#1579E6]" />
-              <h2 className="text-sm font-semibold text-[#0A1F44]">
+              <ShieldCheck className="h-4 w-4 text-[#0051DF]" />
+              <h2 className="text-sm font-semibold text-[#0B1C30]">
                 Execution History
               </h2>
             </div>
             {runs.length === 0 ? (
-              <p className="text-xs text-[#0D3E7C]/60">No runs recorded yet.</p>
+              <p className="text-xs text-[#434655]/60">No runs recorded yet.</p>
             ) : (
               runs.map((run) => (
                 <div
                   key={run.id}
-                  className="rounded-xl border border-[#CCE9FF]/60 p-3 text-xs space-y-1"
+                  className="rounded-xl border border-[#C3C6D7]/60 p-3 text-xs space-y-1"
                 >
                   <div className="flex items-center justify-between">
-                    <span className="font-mono text-[11px] text-[#0D3E7C]">
+                    <span className="font-mono text-[11px] text-[#434655]">
                       {run.logs[0] ?? "Executed"}
                     </span>
-                    <span className="rounded-full bg-[#EEF6FF] border border-[#CCE9FF] px-2 py-0.5 text-[10px] font-semibold text-[#1579E6]">
+                    <span className="rounded-full bg-[#EFF0FF] border border-[#C3C6D7] px-2 py-0.5 text-[10px] font-semibold text-[#0051DF]">
                       {run.status}
                     </span>
                   </div>
