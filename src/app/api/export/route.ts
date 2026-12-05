@@ -1,0 +1,157 @@
+import { NextResponse } from "next/server";
+import { desc, eq } from "drizzle-orm";
+import { z } from "zod";
+import { auth } from "@/auth";
+import { db } from "@/db";
+import { conversations, memories, tasks } from "@/db/schema";
+import { recordAuditLog } from "@/lib/audit";
+import { parseJsonBody } from "@/lib/validation";
+
+const exportSchema = z.object({
+  format: z.enum(["JSON", "Markdown", "CSV"]).default("JSON"),
+  scopes: z
+    .array(z.enum(["conversations", "memories", "tasks"]))
+    .min(1),
+});
+
+export async function GET() {
+  const session = await auth();
+  if (!session?.user?.id) {
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
+
+  const userId = session.user.id;
+  const [convs, mems, tsks] = await Promise.all([
+    db.select({ id: conversations.id }).from(conversations).where(eq(conversations.userId, userId)),
+    db.select({ id: memories.id }).from(memories).where(eq(memories.userId, userId)),
+    db.select({ id: tasks.id }).from(tasks).where(eq(tasks.userId, userId)),
+  ]);
+
+  return NextResponse.json({
+    counts: {
+      conversations: convs.length,
+      memories: mems.length,
+      tasks: tsks.length,
+    },
+  });
+}
+
+export async function POST(request: Request) {
+  const session = await auth();
+  if (!session?.user?.id) {
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
+
+  const parsed = await parseJsonBody(request, exportSchema);
+  if ("errorResponse" in parsed) {
+    return parsed.errorResponse;
+  }
+
+  const userId = session.user.id;
+  const { format, scopes } = parsed.data;
+  const payload: Record<string, unknown> = {
+    exportedAt: new Date().toISOString(),
+    owner: session.user.email,
+  };
+
+  if (scopes.includes("conversations")) {
+    payload.conversations = await db
+      .select({
+        id: conversations.id,
+        title: conversations.title,
+        workspaceType: conversations.workspaceType,
+        language: conversations.language,
+        updatedAt: conversations.updatedAt,
+      })
+      .from(conversations)
+      .where(eq(conversations.userId, userId))
+      .orderBy(desc(conversations.updatedAt));
+  }
+
+  if (scopes.includes("memories")) {
+    payload.memories = await db
+      .select({
+        id: memories.id,
+        workspaceType: memories.workspaceType,
+        category: memories.category,
+        title: memories.title,
+        content: memories.content,
+        importance: memories.importance,
+        createdAt: memories.createdAt,
+      })
+      .from(memories)
+      .where(eq(memories.userId, userId))
+      .orderBy(desc(memories.updatedAt));
+  }
+
+  if (scopes.includes("tasks")) {
+    payload.tasks = await db
+      .select({
+        id: tasks.id,
+        workspaceType: tasks.workspaceType,
+        title: tasks.title,
+        priority: tasks.priority,
+        status: tasks.status,
+        dueAt: tasks.dueAt,
+      })
+      .from(tasks)
+      .where(eq(tasks.userId, userId))
+      .orderBy(desc(tasks.createdAt));
+  }
+
+  await recordAuditLog({
+    userId,
+    action: "DATA_EXPORT",
+    resource: `export:${format}`,
+    status: "success",
+    metadata: { format, scopes },
+  });
+
+  const dateTag = new Date().toISOString().slice(0, 10);
+
+  if (format === "Markdown") {
+    const lines = [`# SAMIRA Workspace Export (${dateTag})`, ""];
+    if (Array.isArray(payload.memories)) {
+      lines.push("## Memory Center");
+      for (const m of payload.memories as Array<{ title: string; content: string }>) {
+        lines.push(`- **${m.title}**: ${m.content}`);
+      }
+      lines.push("");
+    }
+    if (Array.isArray(payload.tasks)) {
+      lines.push("## Tasks");
+      for (const t of payload.tasks as Array<{ title: string; status: string }>) {
+        lines.push(`- [${t.status === "completed" ? "x" : " "}] ${t.title}`);
+      }
+    }
+    return new NextResponse(lines.join("\n"), {
+      headers: {
+        "Content-Type": "text/markdown; charset=utf-8",
+        "Content-Disposition": `attachment; filename="samira-export-${dateTag}.md"`,
+      },
+    });
+  }
+
+  if (format === "CSV") {
+    const rows = ["type,workspace,title,status_or_category"];
+    for (const m of (payload.memories as Array<{ workspaceType: string; title: string; category: string }>) ?? []) {
+      rows.push(`memory,${m.workspaceType},"${m.title.replace(/"/g, '""')}",${m.category}`);
+    }
+    for (const t of (payload.tasks as Array<{ workspaceType: string; title: string; status: string }>) ?? []) {
+      rows.push(`task,${t.workspaceType},"${t.title.replace(/"/g, '""')}",${t.status}`);
+    }
+    return new NextResponse(rows.join("\n"), {
+      headers: {
+        "Content-Type": "text/csv; charset=utf-8",
+        "Content-Disposition": `attachment; filename="samira-export-${dateTag}.csv"`,
+      },
+    });
+  }
+
+  return new NextResponse(JSON.stringify(payload, null, 2), {
+    headers: {
+      "Content-Type": "application/json; charset=utf-8",
+      "Content-Disposition": `attachment; filename="samira-export-${dateTag}.json"`,
+    },
+  });
+}

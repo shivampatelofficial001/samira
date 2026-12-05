@@ -1,6 +1,9 @@
 import { Suspense } from "react";
 import { redirect } from "next/navigation";
 import { auth, signOut } from "@/auth";
+import { and, eq, sql } from "drizzle-orm";
+import { db } from "@/db";
+import { actionApprovals } from "@/db/schema";
 import { recordAuditLog } from "@/lib/audit";
 import { AppShell } from "@/components/shell/AppShell";
 
@@ -17,6 +20,8 @@ async function AuthenticatedShell({
   const userId = session.user.id;
   const userName = session.user.name ?? "Shivam Patel";
   const userEmail = session.user.email ?? "";
+  const [pendingRow] = await db.select({ count: sql<number>`count(*)::int` }).from(actionApprovals).where(and(eq(actionApprovals.userId, userId), eq(actionApprovals.approvalStatus, "pending")));
+  const pendingAlertsCount = Number(pendingRow?.count ?? 0);
 
   async function handleSignOut() {
     "use server";
@@ -33,6 +38,7 @@ async function AuthenticatedShell({
     <AppShell
       userName={userName}
       userEmail={userEmail}
+      pendingAlertsCount={pendingAlertsCount}
       signOutAction={handleSignOut}
     >
       {children}

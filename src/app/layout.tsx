@@ -1,19 +1,21 @@
 import type { Metadata } from "next";
 import {
-  DM_Sans,
-  JetBrains_Mono,
+  Commissioner,
   Noto_Sans_Gujarati,
-  Plus_Jakarta_Sans,
+  Poppins,
+  Spline_Sans_Mono,
 } from "next/font/google";
 import "./globals.css";
 
-const plusJakarta = Plus_Jakarta_Sans({
+const poppins = Poppins({
   subsets: ["latin"],
+  weight: ["500", "600", "700"],
   variable: "--font-display",
 });
 
-const dmSans = DM_Sans({
+const commissioner = Commissioner({
   subsets: ["latin"],
+  weight: ["400", "500", "600"],
   variable: "--font-sans",
 });
 
@@ -22,15 +24,16 @@ const notoGujarati = Noto_Sans_Gujarati({
   variable: "--font-gujarati",
 });
 
-const jetbrainsMono = JetBrains_Mono({
+const splineMono = Spline_Sans_Mono({
   subsets: ["latin"],
+  weight: ["400", "500"],
   variable: "--font-mono",
 });
 
 export const metadata: Metadata = {
-  title: "Samira OS — Personal & Business AI Operating System",
+  title: "SAMIRA — Personal & Business Intelligence",
   description:
-    "Modular, secure, multilingual Personal and Business AI Operating System for Shivam Patel & Alphabet Infosystems.",
+    "Light-only frosted-glass Personal and Business AI Operating System for Shivam Patel & Alphabet Infosystems.",
 };
 
 export default function RootLayout({
@@ -41,7 +44,7 @@ export default function RootLayout({
   return (
     <html lang="en">
       <body
-        className={`${dmSans.variable} ${plusJakarta.variable} ${notoGujarati.variable} ${jetbrainsMono.variable} antialiased`}
+        className={`${commissioner.variable} ${poppins.variable} ${notoGujarati.variable} ${splineMono.variable} antialiased`}
       >
         {children}
       </body>

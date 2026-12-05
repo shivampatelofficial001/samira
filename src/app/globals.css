@@ -1,33 +1,32 @@
 @import "tailwindcss";
 
 :root {
-  --background: #f4f8ff;
-  --foreground: #0a1f44;
-  --brand-primary: #1579e6;
-  --brand-deep: #0d3e7c;
-  --brand-lavender: #9671f6;
-  --sky-soft: #cce9ff;
-  --sky-mid: #99d3ff;
-  --sky-bright: #5baff9;
-  --danger: #dc2626;
+  --background: #f8f9ff;
+  --foreground: #0b1c30;
+  --royal-blue: #2f6bff;
+  --primary: #0051df;
+  --champagne-gold: #c9a24b;
+  --champagne-glow: #ffefd4;
 }
 
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
-  --font-sans: var(--font-sans), var(--font-gujarati), -apple-system,
-    BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --font-sans: var(--font-sans), var(--font-gujarati), sans-serif;
   --font-display: var(--font-display), var(--font-gujarati), sans-serif;
-  --font-mono: var(--font-mono), ui-monospace, SFMono-Regular, monospace;
+  --font-mono: var(--font-mono), ui-monospace, monospace;
 }
 
 html,
 body {
-  background-color: var(--background);
-  color: var(--foreground);
+  background-color: #f8f9ff;
+  background-image: radial-gradient(circle at 10% 8%, #e5eeff 0%, transparent 48%),
+    radial-gradient(circle at 92% 14%, #f4eeff 0%, transparent 44%),
+    radial-gradient(circle at 86% 88%, #ffefd4 0%, transparent 42%);
+  background-attachment: fixed;
+  color: #0b1c30;
   font-family: var(--font-sans), var(--font-gujarati), sans-serif;
   -webkit-font-smoothing: antialiased;
-  text-rendering: optimizeLegibility;
 }
 
 h1,
@@ -37,6 +36,6 @@ h3 {
 }
 
 ::selection {
-  background-color: #1579e6;
+  background-color: #0051df;
   color: #ffffff;
 }
