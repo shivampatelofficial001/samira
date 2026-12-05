@@ -4,13 +4,16 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import {
   ArrowUp,
   Briefcase,
+  History,
   Mic,
   MicOff,
   Plus,
   Sparkles,
+  Trash2,
   User,
   Volume2,
   VolumeX,
+  X,
 } from "lucide-react";
 import {
   parseVoiceCommand,
@@ -27,6 +30,14 @@ interface ChatMessage {
   id: string;
   role: "user" | "assistant";
   content: string;
+}
+
+interface ConversationSummary {
+  id: string;
+  workspaceType: "personal" | "business";
+  language: LangCode;
+  title: string;
+  updatedAt: string;
 }
 
 const quickPrompts: Record<LangCode, string[]> = {
@@ -72,12 +83,18 @@ export default function ChatPage() {
     undefined
   );
   const [activeAgent, setActiveAgent] = useState<string | null>(null);
+  const [fallbackNotice, setFallbackNotice] = useState<string | null>(null);
   const [input, setInput] = useState("");
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [streaming, setStreaming] = useState(false);
   const [listening, setListening] = useState(false);
   const [autoSpeak, setAutoSpeak] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  const [historyOpen, setHistoryOpen] = useState(false);
+  const [historyList, setHistoryList] = useState<ConversationSummary[]>([]);
+  const [loadingHistory, setLoadingHistory] = useState(false);
+
   const bottomRef = useRef<HTMLDivElement | null>(null);
   const recognitionRef = useRef<RecognitionController | null>(null);
 
@@ -127,10 +144,61 @@ export default function ChatPage() {
     bottomRef.current?.scrollIntoView({ behavior: "smooth" });
   }, [messages]);
 
+  async function openHistoryDrawer() {
+    setHistoryOpen(true);
+    setLoadingHistory(true);
+    try {
+      const res = await fetch("/api/conversations");
+      if (res.ok) {
+        const data = await res.json();
+        setHistoryList(data.conversations ?? []);
+      }
+    } finally {
+      setLoadingHistory(false);
+    }
+  }
+
+  async function loadConversation(id: string) {
+    const res = await fetch(`/api/conversations/${id}`);
+    if (!res.ok) return;
+    const data = await res.json();
+    if (data?.conversation) {
+      setConversationId(data.conversation.id);
+      setWorkspace(
+        data.conversation.workspaceType === "business" ? "business" : "personal"
+      );
+      setLanguage(
+        data.conversation.language === "hi" || data.conversation.language === "en"
+          ? data.conversation.language
+          : "gu"
+      );
+      setMessages(
+        (data.messages ?? []).map((m: { id: string; role: string; content: string }) => ({
+          id: m.id,
+          role: m.role === "assistant" ? "assistant" : "user",
+          content: m.content,
+        }))
+      );
+      setHistoryOpen(false);
+    }
+  }
+
+  async function deleteConversation(id: string) {
+    const res = await fetch(`/api/conversations/${id}`, { method: "DELETE" });
+    if (res.ok) {
+      setHistoryList((prev) => prev.filter((c) => c.id !== id));
+      if (conversationId === id) {
+        setConversationId(undefined);
+        setMessages([]);
+      }
+    }
+  }
+
   function startNewChat() {
     stopSpeaking();
     setConversationId(undefined);
     setMessages([]);
+    setFallbackNotice(null);
     setError(null);
   }
 
@@ -153,6 +221,8 @@ export default function ChatPage() {
       }
 
       setError(null);
+      setFallbackNotice(null);
+
       const userMsg: ChatMessage = {
         id: crypto.randomUUID(),
         role: "user",
@@ -195,6 +265,13 @@ export default function ChatPage() {
         if (returnedConvId) setConversationId(returnedConvId);
         const returnedAgent = res.headers.get("X-Samira-Agent-Name");
         if (returnedAgent) setActiveAgent(returnedAgent);
+        const usedFallback = res.headers.get("X-Samira-Fallback") === "true";
+        const usedProvider = res.headers.get("X-Samira-Provider");
+        if (usedFallback && usedProvider) {
+          setFallbackNotice(
+            `Switched automatically to ${usedProvider.toUpperCase()} because requested provider key was unavailable.`
+          );
+        }
 
         if (!res.body) {
           throw new Error("Empty response stream.");
@@ -287,17 +364,17 @@ export default function ChatPage() {
       : ["cloudflare", "google", "groq"];
 
   return (
-    <div className="flex flex-col h-[calc(100dvh-13.5rem)] md:h-[calc(100vh-5rem)] bg-white rounded-2xl ring-1 ring-black/[0.05] shadow-[0_1px_2px_rgba(0,0,0,0.03),0_8px_24px_-4px_rgba(0,0,0,0.04)] overflow-hidden">
+    <div className="relative flex flex-col h-[calc(100dvh-13.5rem)] md:h-[calc(100vh-5rem)] bg-white rounded-2xl border border-[#CCE9FF] shadow-[0_6px_24px_-6px_rgba(21,121,230,0.12)] overflow-hidden">
       {/* Top Controls Bar */}
-      <div className="px-3.5 py-2.5 border-b border-neutral-100 flex flex-wrap items-center justify-between gap-2 bg-white">
-        <div className="inline-flex rounded-xl bg-neutral-100 p-1">
+      <div className="px-3.5 py-2.5 border-b border-[#CCE9FF]/70 flex flex-wrap items-center justify-between gap-2 bg-white">
+        <div className="inline-flex rounded-xl bg-[#EEF6FF] p-1 border border-[#CCE9FF]/60">
           <button
             type="button"
             onClick={() => setWorkspace("personal")}
-            className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-xs font-medium transition ${
+            className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-xs font-semibold transition ${
               workspace === "personal"
-                ? "bg-white text-neutral-950 shadow-sm"
-                : "text-neutral-500 hover:text-neutral-900"
+                ? "bg-[#1579E6] text-white shadow-sm"
+                : "text-[#0D3E7C]/70 hover:text-[#0A1F44]"
             }`}
           >
             <User className="h-3 w-3" />
@@ -306,10 +383,10 @@ export default function ChatPage() {
           <button
             type="button"
             onClick={() => setWorkspace("business")}
-            className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-xs font-medium transition ${
+            className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-xs font-semibold transition ${
               workspace === "business"
-                ? "bg-white text-neutral-950 shadow-sm"
-                : "text-neutral-500 hover:text-neutral-900"
+                ? "bg-[#1579E6] text-white shadow-sm"
+                : "text-[#0D3E7C]/70 hover:text-[#0A1F44]"
             }`}
           >
             <Briefcase className="h-3 w-3" />
@@ -318,7 +395,7 @@ export default function ChatPage() {
         </div>
 
         <div className="flex items-center gap-1.5">
-          <div className="inline-flex rounded-xl bg-neutral-100 p-1">
+          <div className="inline-flex rounded-xl bg-[#EEF6FF] p-1 border border-[#CCE9FF]/60">
             {displayedProviders.map((p) => {
               const enabled = availableProviders.includes(p);
               return (
@@ -327,10 +404,10 @@ export default function ChatPage() {
                   type="button"
                   disabled={!enabled}
                   onClick={() => setProvider(p)}
-                  className={`rounded-lg px-2 py-1 text-[11px] font-medium transition ${
+                  className={`rounded-lg px-2 py-1 text-[11px] font-semibold transition ${
                     provider === p
-                      ? "bg-white text-neutral-950 shadow-sm"
-                      : "text-neutral-500 hover:text-neutral-900"
+                      ? "bg-white text-[#0A1F44] shadow-sm"
+                      : "text-[#0D3E7C]/65 hover:text-[#0A1F44]"
                   } disabled:opacity-40`}
                 >
                   {providerLabels[p]}
@@ -339,7 +416,7 @@ export default function ChatPage() {
             })}
           </div>
 
-          <div className="inline-flex rounded-xl bg-neutral-100 p-1">
+          <div className="inline-flex rounded-xl bg-[#EEF6FF] p-1 border border-[#CCE9FF]/60">
             {(
               [
                 { code: "gu", label: "ગુજ" },
@@ -351,10 +428,10 @@ export default function ChatPage() {
                 key={item.code}
                 type="button"
                 onClick={() => setLanguage(item.code)}
-                className={`rounded-lg px-2 py-1 text-[11px] font-medium transition ${
+                className={`rounded-lg px-2 py-1 text-[11px] font-semibold transition ${
                   language === item.code
-                    ? "bg-white text-neutral-950 shadow-sm"
-                    : "text-neutral-500 hover:text-neutral-900"
+                    ? "bg-white text-[#0A1F44] shadow-sm"
+                    : "text-[#0D3E7C]/65 hover:text-[#0A1F44]"
                 }`}
               >
                 {item.label}
@@ -371,8 +448,8 @@ export default function ChatPage() {
             aria-label="Toggle voice output"
             className={`h-7 w-7 rounded-lg border flex items-center justify-center transition ${
               autoSpeak
-                ? "border-neutral-900 bg-neutral-950 text-white"
-                : "border-neutral-200 bg-white text-neutral-600"
+                ? "border-[#9671F6] bg-[#9671F6] text-white"
+                : "border-[#CCE9FF] bg-white text-[#0D3E7C]"
             }`}
           >
             {autoSpeak ? (
@@ -384,9 +461,18 @@ export default function ChatPage() {
 
           <button
             type="button"
+            onClick={openHistoryDrawer}
+            aria-label="Conversation history"
+            className="h-7 w-7 rounded-lg border border-[#CCE9FF] bg-white flex items-center justify-center text-[#0D3E7C] hover:bg-[#EEF6FF]"
+          >
+            <History className="h-3.5 w-3.5" />
+          </button>
+
+          <button
+            type="button"
             onClick={startNewChat}
             aria-label="New conversation"
-            className="h-7 w-7 rounded-lg border border-neutral-200 bg-white flex items-center justify-center text-neutral-600 hover:text-neutral-950"
+            className="h-7 w-7 rounded-lg border border-[#CCE9FF] bg-white flex items-center justify-center text-[#0D3E7C] hover:bg-[#EEF6FF]"
           >
             <Plus className="h-3.5 w-3.5" />
           </button>
@@ -399,34 +485,40 @@ export default function ChatPage() {
           className={`px-4 py-1.5 border-b flex items-center justify-between text-[11px] ${
             tokenInfo.warning80
               ? "bg-amber-50 border-amber-200 text-amber-800"
-              : "bg-neutral-50/80 border-neutral-100 text-neutral-500"
+              : "bg-[#F4F8FF] border-[#CCE9FF]/50 text-[#0D3E7C]/75"
           }`}
         >
-          <span>
+          <span className="truncate">
             {availableProviders.length === 0
               ? "No AI API key configured in .env.local"
               : `${activeAgent ? `${activeAgent} • ` : ""}${modelLabels[provider]}`}
           </span>
-          <span className="font-mono tabular-nums">
+          <span className="font-mono tabular-nums shrink-0 ml-2">
             {tokenInfo.usedToday.toLocaleString()} /{" "}
             {tokenInfo.limit.toLocaleString()}
           </span>
         </div>
       )}
 
+      {fallbackNotice && (
+        <div className="px-4 py-1.5 bg-amber-50 border-b border-amber-200 text-[11px] text-amber-800">
+          {fallbackNotice}
+        </div>
+      )}
+
       {/* Messages Area */}
-      <div className="flex-1 overflow-y-auto p-4 sm:p-6 space-y-4 bg-[#FAFBFD]">
+      <div className="flex-1 overflow-y-auto p-4 sm:p-6 space-y-4 bg-[#F4F8FF]">
         {messages.length === 0 ? (
           <div className="h-full flex flex-col items-center justify-center text-center px-4">
-            <div className="h-12 w-12 rounded-2xl bg-neutral-950 text-white flex items-center justify-center shadow-sm mb-4">
+            <div className="h-12 w-12 rounded-2xl bg-gradient-to-br from-[#9671F6] to-[#1579E6] text-white flex items-center justify-center shadow-[0_6px_18px_rgba(150,113,246,0.3)] mb-4">
               <Sparkles className="h-5 w-5" />
             </div>
-            <h2 className="text-base font-semibold tracking-tight text-neutral-950">
+            <h2 className="text-base font-bold tracking-tight text-[#0A1F44]">
               How can Samira help today?
             </h2>
-            <p className="text-xs text-neutral-500 mt-1 max-w-sm leading-relaxed">
+            <p className="text-xs text-[#0D3E7C]/70 mt-1 max-w-sm leading-relaxed">
               Active context:{" "}
-              <span className="font-medium text-neutral-800">
+              <span className="font-semibold text-[#1579E6]">
                 {workspace === "business"
                   ? "Alphabet Infosystems"
                   : "Personal Workspace"}
@@ -439,7 +531,7 @@ export default function ChatPage() {
                   key={prompt}
                   type="button"
                   onClick={() => void sendText(prompt)}
-                  className="text-left rounded-xl bg-white px-3.5 py-2.5 text-xs text-neutral-700 ring-1 ring-black/[0.06] hover:ring-neutral-300 hover:bg-neutral-50 transition"
+                  className="text-left rounded-xl bg-white px-3.5 py-2.5 text-xs font-medium text-[#0A1F44] border border-[#CCE9FF] hover:border-[#1579E6] hover:bg-[#EEF6FF] transition"
                 >
                   {prompt}
                 </button>
@@ -457,8 +549,8 @@ export default function ChatPage() {
               <div
                 className={`max-w-[85%] sm:max-w-[75%] rounded-2xl px-4 py-2.5 text-sm leading-relaxed whitespace-pre-wrap ${
                   m.role === "user"
-                    ? "bg-neutral-950 text-white shadow-sm"
-                    : "bg-white text-neutral-900 ring-1 ring-black/[0.05] shadow-[0_1px_2px_rgba(0,0,0,0.03)]"
+                    ? "bg-[#1579E6] text-white shadow-[0_2px_8px_rgba(21,121,230,0.25)]"
+                    : "bg-white text-[#0A1F44] border border-[#CCE9FF] shadow-[0_1px_3px_rgba(10,31,68,0.04)]"
                 }`}
               >
                 {m.content || (streaming ? "..." : "")}
@@ -467,7 +559,7 @@ export default function ChatPage() {
                     type="button"
                     onClick={() => speakText(m.content, language)}
                     aria-label="Speak response"
-                    className="ml-2 inline-flex align-middle text-neutral-400 hover:text-neutral-800"
+                    className="ml-2 inline-flex align-middle text-[#9671F6] hover:text-[#1579E6]"
                   >
                     <Volume2 className="h-3.5 w-3.5" />
                   </button>
@@ -477,7 +569,7 @@ export default function ChatPage() {
           ))
         )}
         {error && (
-          <div className="rounded-xl border border-red-200 bg-red-50 px-3.5 py-2.5 text-xs text-red-700">
+          <div className="rounded-xl border border-red-200 bg-red-50 px-3.5 py-2.5 text-xs text-[#DC2626]">
             {error}
           </div>
         )}
@@ -485,16 +577,19 @@ export default function ChatPage() {
       </div>
 
       {/* Floating Composer */}
-      <form onSubmit={handleSubmit} className="p-3 bg-white border-t border-neutral-100">
-        <div className="flex items-center gap-2 rounded-2xl border border-neutral-200 bg-[#FAFBFD] px-3 py-1.5 focus-within:border-neutral-400 focus-within:bg-white focus-within:ring-2 focus-within:ring-neutral-900/5 transition">
+      <form
+        onSubmit={handleSubmit}
+        className="p-3 bg-white border-t border-[#CCE9FF]/70"
+      >
+        <div className="flex items-center gap-2 rounded-2xl border border-[#CCE9FF] bg-[#F4F8FF] px-3 py-1.5 focus-within:border-[#1579E6] focus-within:bg-white transition">
           <button
             type="button"
             onClick={toggleVoiceInput}
             aria-label="Voice input"
             className={`h-8 w-8 rounded-xl flex items-center justify-center transition shrink-0 ${
               listening
-                ? "bg-rose-600 text-white"
-                : "text-neutral-500 hover:bg-neutral-200/70 hover:text-neutral-900"
+                ? "bg-[#DC2626] text-white"
+                : "text-[#0D3E7C] hover:bg-[#CCE9FF]/50"
             }`}
           >
             {listening ? (
@@ -518,19 +613,86 @@ export default function ChatPage() {
                 ? "Samira से कुछ भी पूछें..."
                 : "Ask Samira anything..."
             }
-            className="flex-1 bg-transparent py-1.5 text-sm outline-none placeholder:text-neutral-400 disabled:opacity-60"
+            className="flex-1 bg-transparent py-1.5 text-sm text-[#0A1F44] outline-none placeholder:text-[#0D3E7C]/45 disabled:opacity-60"
           />
 
           <button
             type="submit"
             disabled={streaming || !input.trim()}
-            className="h-8 w-8 rounded-xl bg-neutral-950 text-white flex items-center justify-center hover:bg-neutral-800 disabled:opacity-40 transition shrink-0"
+            className="h-8 w-8 rounded-xl bg-[#1579E6] text-white flex items-center justify-center hover:bg-[#0D3E7C] disabled:opacity-40 transition shrink-0"
             aria-label="Send message"
           >
             <ArrowUp className="h-4 w-4" />
           </button>
         </div>
       </form>
+
+      {/* Saved Conversations History Drawer */}
+      {historyOpen && (
+        <div
+          className="absolute inset-0 z-30 bg-[#0A1F44]/25 backdrop-blur-xs flex justify-end"
+          onClick={() => setHistoryOpen(false)}
+        >
+          <div
+            className="w-72 sm:w-80 bg-white h-full border-l border-[#CCE9FF] flex flex-col shadow-xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="px-4 py-3 border-b border-[#CCE9FF]/70 flex items-center justify-between bg-[#F4F8FF]">
+              <h3 className="text-xs font-bold uppercase tracking-wider text-[#0D3E7C]">
+                Saved Conversations
+              </h3>
+              <button
+                type="button"
+                onClick={() => setHistoryOpen(false)}
+                className="text-[#0D3E7C]/70"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+            <div className="flex-1 overflow-y-auto p-2.5 space-y-1.5">
+              {loadingHistory ? (
+                <p className="text-xs text-[#0D3E7C]/60 p-3">Loading...</p>
+              ) : historyList.length === 0 ? (
+                <p className="text-xs text-[#0D3E7C]/60 p-3">
+                  No saved conversations yet.
+                </p>
+              ) : (
+                historyList.map((conv) => (
+                  <div
+                    key={conv.id}
+                    className={`rounded-xl border p-2.5 flex items-center justify-between gap-2 ${
+                      conv.id === conversationId
+                        ? "border-[#1579E6] bg-[#EEF6FF]"
+                        : "border-[#CCE9FF]/70 hover:bg-[#F4F8FF]"
+                    }`}
+                  >
+                    <button
+                      type="button"
+                      onClick={() => void loadConversation(conv.id)}
+                      className="text-left min-w-0 flex-1"
+                    >
+                      <p className="text-xs font-semibold text-[#0A1F44] truncate">
+                        {conv.title}
+                      </p>
+                      <p className="text-[10px] text-[#0D3E7C]/65 uppercase mt-0.5">
+                        {conv.workspaceType} • {conv.language}
+                      </p>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => void deleteConversation(conv.id)}
+                      aria-label="Delete conversation"
+                      className="text-[#0D3E7C]/50 hover:text-[#DC2626] p-1"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                    </button>
+                  </div>
+                ))
+              )}
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

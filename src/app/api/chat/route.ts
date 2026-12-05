@@ -216,6 +216,7 @@ export async function POST(request: Request) {
           workspaceType: workspace,
           userMessage: latestUserMessage.content,
           conversationId,
+          provider: resolved.provider,
         });
       },
     });
@@ -225,6 +226,7 @@ export async function POST(request: Request) {
         "X-Samira-Conversation-Id": conversationId,
         "X-Samira-Provider": resolved.provider,
         "X-Samira-Model": resolved.modelId,
+        "X-Samira-Fallback": String(resolved.fallbackUsed),
         "X-Samira-Agent-Id": plan.agent.id,
         "X-Samira-Agent-Name": plan.agent.name,
       },

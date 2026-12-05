@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { auth } from "@/auth";
 import { decideGuardedAction } from "@/lib/guardian/engine";
+import { isValidUuid, parseJsonBody } from "@/lib/validation";
 
 const decisionSchema = z.object({
   decision: z.enum(["approved", "rejected"]),
@@ -17,10 +18,13 @@ export async function PATCH(
   }
 
   const { id } = await context.params;
-  const body = await request.json();
-  const parsed = decisionSchema.safeParse(body);
-  if (!parsed.success) {
-    return NextResponse.json({ error: "Invalid decision." }, { status: 400 });
+  if (!isValidUuid(id)) {
+    return NextResponse.json({ error: "Invalid approval ID." }, { status: 400 });
+  }
+
+  const parsed = await parseJsonBody(request, decisionSchema);
+  if ("errorResponse" in parsed) {
+    return parsed.errorResponse;
   }
 
   const updated = await decideGuardedAction({

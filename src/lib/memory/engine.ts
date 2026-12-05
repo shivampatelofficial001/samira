@@ -3,7 +3,8 @@ import { and, cosineDistance, desc, eq, gte, ilike, isNotNull, or, sql } from "d
 import { db } from "@/db";
 import { memories } from "@/db/schema";
 import { recordAuditLog } from "@/lib/audit";
-import { resolveAIModel } from "@/lib/ai/provider";
+import { resolveAIModel, type AIProviderName } from "@/lib/ai/provider";
+import { recordAIUsage } from "@/lib/ai/circuit-breaker";
 import { generateEmbedding } from "./embeddings";
 
 export type MemoryCategory =
@@ -130,18 +131,30 @@ export async function extractAndSaveImportantMemory(params: {
   workspaceType: "personal" | "business";
   userMessage: string;
   conversationId: string;
+  provider?: AIProviderName;
 }) {
   if (params.userMessage.trim().length < 25) {
     return;
   }
 
   try {
-    const resolved = resolveAIModel();
-    const { text } = await generateText({
+    const resolved = resolveAIModel(params.provider);
+    const { text, usage } = await generateText({
       model: resolved.model,
       system:
         'You are a strict memory filter. Decide if the user message states an enduring personal preference, important decision, project detail, Alphabet Infosystems business fact, or deadline worth saving long-term. Ignore casual greetings or one-off questions. Reply ONLY with valid JSON: {"save": false} OR {"save": true, "category": "preference|decision|project|business|relationship|fact", "title": "short 3-6 word title", "content": "concise factual summary", "importance": 3}.',
       prompt: params.userMessage,
+    });
+
+    const pTok = usage?.inputTokens ?? 0;
+    const cTok = usage?.outputTokens ?? 0;
+    await recordAIUsage({
+      userId: params.userId,
+      provider: resolved.provider,
+      model: resolved.modelId,
+      promptTokens: pTok,
+      completionTokens: cTok,
+      totalTokens: usage?.totalTokens ?? pTok + cTok,
     });
 
     const jsonMatch = text.match(/\{[\s\S]*\}/);

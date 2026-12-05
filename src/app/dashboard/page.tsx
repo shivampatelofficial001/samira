@@ -17,6 +17,7 @@ import { auth } from "@/auth";
 import { db } from "@/db";
 import { auditLogs, workspaces } from "@/db/schema";
 import { generateDailyBriefing } from "@/lib/proactive/briefing";
+import { listAllAgents } from "@/lib/agents/registry";
 
 async function OverviewContent() {
   const session = await auth();
@@ -25,6 +26,7 @@ async function OverviewContent() {
   }
 
   const userId = session.user.id;
+  const totalAgents = listAllAgents().length;
 
   const [userWorkspaces, recentLogs, briefing] = await Promise.all([
     db.select().from(workspaces).where(eq(workspaces.userId, userId)),
@@ -37,20 +39,29 @@ async function OverviewContent() {
     generateDailyBriefing(userId),
   ]);
 
+  const tokenPercent = Math.min(
+    100,
+    Math.round(
+      (briefing.summary.usedTokensToday /
+        Math.max(1, briefing.summary.tokenLimit)) *
+        100
+    )
+  );
+
   return (
     <div className="space-y-6">
-      {/* Executive Header Card */}
-      <section className="bg-white rounded-2xl p-6 ring-1 ring-black/[0.05] shadow-[0_1px_2px_rgba(0,0,0,0.03),0_8px_24px_-4px_rgba(0,0,0,0.04)]">
+      {/* Executive Hero Card */}
+      <section className="bg-white rounded-2xl p-6 border border-[#CCE9FF] shadow-[0_4px_20px_-4px_rgba(21,121,230,0.08)]">
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
           <div>
-            <div className="inline-flex items-center gap-2 rounded-full bg-neutral-100 px-2.5 py-1 text-[11px] font-medium text-neutral-600">
+            <div className="inline-flex items-center gap-2 rounded-full bg-[#EEF6FF] border border-[#CCE9FF] px-3 py-1 text-[11px] font-medium text-[#0D3E7C]">
               <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
               Samira OS • Protected Session
             </div>
-            <h1 className="text-2xl font-semibold tracking-[-0.02em] text-neutral-950 mt-2.5">
+            <h1 className="text-2xl font-bold tracking-tight text-[#0A1F44] mt-2.5">
               Welcome back, {session.user.name ?? "Shivam"}
             </h1>
-            <p className="text-sm text-neutral-500 mt-1">
+            <p className="text-sm text-[#0D3E7C]/75 mt-1">
               {briefing.summary.openTasksCount} open task(s) •{" "}
               {briefing.summary.activeProjectsCount} active project(s) •{" "}
               {briefing.summary.pendingApprovalsCount} pending approval(s)
@@ -58,24 +69,43 @@ async function OverviewContent() {
           </div>
           <Link
             href="/dashboard/chat"
-            className="inline-flex items-center justify-center gap-2 rounded-xl bg-neutral-950 text-white px-4 py-2.5 text-xs font-medium shadow-sm hover:bg-neutral-800 transition shrink-0"
+            className="inline-flex items-center justify-center gap-2 rounded-xl bg-[#1579E6] text-white px-4 py-2.5 text-xs font-semibold shadow-[0_3px_10px_rgba(21,121,230,0.28)] hover:bg-[#0D3E7C] transition shrink-0"
           >
             <MessageSquare className="h-3.5 w-3.5" />
             <span>Open Samira Chat</span>
           </Link>
         </div>
+
+        {/* Token Budget Bar */}
+        <div className="mt-5 pt-4 border-t border-[#CCE9FF]/50">
+          <div className="flex items-center justify-between text-[11px] text-[#0D3E7C]/75 mb-1.5">
+            <span className="font-medium">Daily AI Token Budget (IST)</span>
+            <span className="font-mono tabular-nums">
+              {briefing.summary.usedTokensToday.toLocaleString()} /{" "}
+              {briefing.summary.tokenLimit.toLocaleString()} ({tokenPercent}%)
+            </span>
+          </div>
+          <div className="h-2 w-full rounded-full bg-[#EEF6FF] overflow-hidden">
+            <div
+              style={{ width: `${tokenPercent}%` }}
+              className={`h-full rounded-full transition-all ${
+                tokenPercent >= 80 ? "bg-[#DC2626]" : "bg-[#1579E6]"
+              }`}
+            />
+          </div>
+        </div>
       </section>
 
-      {/* Daily Intelligence Briefing & Explainable Recommendations */}
-      <section className="bg-white rounded-2xl p-5 ring-1 ring-black/[0.05] shadow-[0_1px_2px_rgba(0,0,0,0.03)] space-y-3">
+      {/* Daily Intelligence Briefing (Lavender Accent) */}
+      <section className="bg-[#F4F0FF] rounded-2xl p-5 border border-[#E4D9FF] space-y-3">
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-2">
-            <Sparkles className="h-4 w-4 text-neutral-800" />
-            <h2 className="text-sm font-semibold tracking-tight">
+            <Sparkles className="h-4 w-4 text-[#9671F6]" />
+            <h2 className="text-sm font-semibold text-[#0A1F44]">
               Daily Intelligence Briefing
             </h2>
           </div>
-          <span className="text-[11px] font-mono text-neutral-400">
+          <span className="rounded-full bg-white/80 border border-[#E4D9FF] px-2.5 py-0.5 text-[10px] font-mono font-medium text-[#6D48D9]">
             Focus Digest
           </span>
         </div>
@@ -84,29 +114,29 @@ async function OverviewContent() {
           {briefing.recommendations.map((rec) => (
             <div
               key={rec.id}
-              className="rounded-xl border border-neutral-200/80 bg-[#FAFBFD] p-3.5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3"
+              className="rounded-xl border border-white/80 bg-white/95 p-3.5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 shadow-[0_1px_2px_rgba(10,31,68,0.04)]"
             >
               <div className="space-y-1">
                 <div className="flex items-center gap-2">
                   <span
                     className={`h-2 w-2 rounded-full ${
                       rec.severity === "urgent"
-                        ? "bg-rose-500"
+                        ? "bg-[#DC2626]"
                         : rec.severity === "attention"
                         ? "bg-amber-500"
                         : "bg-emerald-500"
                     }`}
                   />
-                  <p className="text-xs font-semibold text-neutral-950">
+                  <p className="text-xs font-semibold text-[#0A1F44]">
                     {rec.title}
                   </p>
                 </div>
-                <p className="text-[11px] text-neutral-500 pl-4">{rec.why}</p>
+                <p className="text-[11px] text-[#0D3E7C]/75 pl-4">{rec.why}</p>
               </div>
 
               <Link
                 href={rec.href}
-                className="inline-flex items-center gap-1 rounded-lg border border-neutral-200 bg-white px-3 py-1.5 text-[11px] font-medium text-neutral-800 hover:bg-neutral-50 self-start sm:self-center shrink-0"
+                className="inline-flex items-center gap-1 rounded-lg border border-[#CCE9FF] bg-[#EEF6FF] px-3 py-1.5 text-[11px] font-semibold text-[#1579E6] hover:bg-[#CCE9FF]/50 self-start sm:self-center shrink-0"
               >
                 <span>{rec.actionLabel}</span>
                 <ArrowRight className="h-3 w-3" />
@@ -116,7 +146,7 @@ async function OverviewContent() {
         </div>
       </section>
 
-      {/* Workspaces */}
+      {/* Tinted Workspace Cards (Mint + Soft Blue) */}
       <section className="grid gap-4 sm:grid-cols-2">
         {userWorkspaces.map((ws) => {
           const isBusiness = ws.type === "business";
@@ -126,14 +156,18 @@ async function OverviewContent() {
             <Link
               key={ws.id}
               href={href}
-              className="group bg-white rounded-2xl p-5 ring-1 ring-black/[0.05] shadow-[0_1px_2px_rgba(0,0,0,0.03),0_6px_16px_-4px_rgba(0,0,0,0.04)] hover:ring-neutral-300 hover:-translate-y-[1px] transition-all duration-200 block"
+              className={`group rounded-2xl p-5 border transition-all duration-200 hover:-translate-y-[1px] block ${
+                isBusiness
+                  ? "bg-[#EEF6FF] border-[#99D3FF]/70 hover:border-[#1579E6]"
+                  : "bg-[#ECFDF5] border-[#A7F3D0] hover:border-emerald-500"
+              }`}
             >
               <div className="flex items-start justify-between">
                 <div
-                  className={`h-10 w-10 rounded-xl flex items-center justify-center border ${
+                  className={`h-10 w-10 rounded-xl flex items-center justify-center bg-white border ${
                     isBusiness
-                      ? "bg-indigo-50/70 border-indigo-200/60 text-indigo-700"
-                      : "bg-emerald-50/70 border-emerald-200/60 text-emerald-700"
+                      ? "border-[#CCE9FF] text-[#1579E6]"
+                      : "border-emerald-200 text-emerald-700"
                   }`}
                 >
                   {isBusiness ? (
@@ -142,19 +176,19 @@ async function OverviewContent() {
                     <User className="h-4.5 w-4.5" />
                   )}
                 </div>
-                <span className="inline-flex items-center gap-1 text-xs font-medium text-neutral-400 group-hover:text-neutral-900 transition">
+                <span className="inline-flex items-center gap-1 text-xs font-medium text-[#0D3E7C]/60 group-hover:text-[#0A1F44] transition">
                   <span>Open</span>
                   <ArrowUpRight className="h-3.5 w-3.5" />
                 </span>
               </div>
               <div className="mt-4">
-                <p className="text-[11px] font-semibold uppercase tracking-wider text-neutral-400">
+                <p className="text-[11px] font-semibold uppercase tracking-wider text-[#0D3E7C]/60">
                   {ws.type} Workspace
                 </p>
-                <h2 className="text-base font-semibold tracking-tight text-neutral-950 mt-0.5">
+                <h2 className="text-base font-bold tracking-tight text-[#0A1F44] mt-0.5">
                   {ws.name}
                 </h2>
-                <p className="text-xs text-neutral-500 mt-1 leading-relaxed">
+                <p className="text-xs text-[#0D3E7C]/75 mt-1 leading-relaxed">
                   {ws.description}
                 </p>
               </div>
@@ -163,98 +197,115 @@ async function OverviewContent() {
         })}
       </section>
 
-      {/* System Metrics */}
+      {/* Bento Metrics (Peach, Lavender, Soft Blue) */}
       <section className="grid gap-4 sm:grid-cols-3">
         <Link
           href="/dashboard/notifications"
-          className="bg-white rounded-2xl p-5 ring-1 ring-black/[0.05] shadow-[0_1px_2px_rgba(0,0,0,0.03)] hover:ring-neutral-300 transition block"
+          className="bg-[#FFF7ED] rounded-2xl p-5 border border-[#FED7AA] hover:border-amber-500 transition block"
         >
           <div className="flex items-center justify-between">
-            <p className="text-xs font-medium text-neutral-500">
+            <p className="text-xs font-semibold text-[#9A3412]">
               Action Guardian
             </p>
-            <ShieldCheck className="h-4 w-4 text-neutral-700" />
+            <ShieldCheck className="h-4 w-4 text-[#EA580C]" />
           </div>
-          <p className="text-2xl font-semibold tracking-tight tabular-nums mt-2">
+          <p className="text-2xl font-bold tracking-tight tabular-nums text-[#0A1F44] mt-2">
             {briefing.summary.pendingApprovalsCount}{" "}
-            <span className="text-xs font-normal text-neutral-400">pending</span>
+            <span className="text-xs font-normal text-[#9A3412]/70">pending</span>
           </p>
-          <p className="text-[11px] text-neutral-500 mt-1">
+          <p className="text-[11px] text-[#9A3412]/75 mt-1">
             Tap to review guarded actions
           </p>
         </Link>
 
         <Link
           href="/dashboard/agents"
-          className="bg-white rounded-2xl p-5 ring-1 ring-black/[0.05] shadow-[0_1px_2px_rgba(0,0,0,0.03)] hover:ring-neutral-300 transition block"
+          className="bg-[#F4F0FF] rounded-2xl p-5 border border-[#E4D9FF] hover:border-[#9671F6] transition block"
         >
           <div className="flex items-center justify-between">
-            <p className="text-xs font-medium text-neutral-500">Agent Mesh</p>
-            <Cpu className="h-4 w-4 text-neutral-700" />
+            <p className="text-xs font-semibold text-[#5B21B6]">Agent Mesh</p>
+            <Cpu className="h-4 w-4 text-[#9671F6]" />
           </div>
-          <p className="text-2xl font-semibold tracking-tight tabular-nums mt-2">
-            8 <span className="text-xs font-normal text-emerald-600">active</span>
+          <p className="text-2xl font-bold tracking-tight tabular-nums text-[#0A1F44] mt-2">
+            {totalAgents}{" "}
+            <span className="text-xs font-normal text-[#6D48D9]">registered</span>
           </p>
-          <p className="text-[11px] text-neutral-500 mt-1">
-            Tap to inspect agent permissions &amp; logs
+          <p className="text-[11px] text-[#5B21B6]/75 mt-1">
+            Inspect permissions &amp; traces
           </p>
         </Link>
 
-        <div className="bg-white rounded-2xl p-5 ring-1 ring-black/[0.05] shadow-[0_1px_2px_rgba(0,0,0,0.03)]">
+        <Link
+          href="/dashboard/settings"
+          className="bg-white rounded-2xl p-5 border border-[#CCE9FF] hover:border-[#1579E6] transition block"
+        >
           <div className="flex items-center justify-between">
-            <p className="text-xs font-medium text-neutral-500">
+            <p className="text-xs font-semibold text-[#0D3E7C]">
               Language Core
             </p>
-            <Globe className="h-4 w-4 text-neutral-400" />
+            <Globe className="h-4 w-4 text-[#1579E6]" />
           </div>
-          <p className="text-lg font-semibold tracking-tight mt-2">
+          <p className="text-lg font-bold tracking-tight text-[#0A1F44] mt-2">
             ગુજરાતી • हिन्दी • EN
           </p>
-          <p className="text-[11px] text-neutral-400 mt-1.5">
+          <p className="text-[11px] text-[#0D3E7C]/70 mt-1.5">
             Voice &amp; AI streaming active
           </p>
-        </div>
+        </Link>
       </section>
 
       {/* Audit Timeline */}
-      <section className="bg-white rounded-2xl p-5 ring-1 ring-black/[0.05] shadow-[0_1px_2px_rgba(0,0,0,0.03)]">
+      <section className="bg-white rounded-2xl p-5 border border-[#CCE9FF]/80 shadow-[0_1px_3px_rgba(10,31,68,0.04)]">
         <div className="flex items-center justify-between mb-4">
           <div className="flex items-center gap-2">
-            <ShieldCheck className="h-4 w-4 text-emerald-600" />
-            <h2 className="text-sm font-semibold tracking-tight">
+            <ShieldCheck className="h-4 w-4 text-[#1579E6]" />
+            <h2 className="text-sm font-semibold text-[#0A1F44]">
               Security Audit Trail
             </h2>
           </div>
-          <span className="text-[11px] font-mono text-neutral-400">
+          <span className="text-[11px] font-mono text-[#0D3E7C]/60">
             Neon PostgreSQL
           </span>
         </div>
 
-        <div className="divide-y divide-neutral-100">
-          {recentLogs.map((log) => (
-            <div
-              key={log.id}
-              className="py-2.5 flex items-center justify-between gap-3 text-xs"
-            >
-              <div className="flex items-center gap-2.5 min-w-0">
-                <span className="h-2 w-2 rounded-full bg-emerald-500 shrink-0" />
-                <span className="font-mono font-medium text-neutral-800 truncate">
-                  {log.action}
-                </span>
+        <div className="divide-y divide-[#EEF6FF]">
+          {recentLogs.map((log) => {
+            const isDenied = log.status === "denied" || log.status === "error";
+            return (
+              <div
+                key={log.id}
+                className="py-2.5 flex items-center justify-between gap-3 text-xs"
+              >
+                <div className="flex items-center gap-2.5 min-w-0">
+                  <span
+                    className={`h-2 w-2 rounded-full shrink-0 ${
+                      isDenied ? "bg-[#DC2626]" : "bg-emerald-500"
+                    }`}
+                  />
+                  <span className="font-mono font-medium text-[#0A1F44] truncate">
+                    {log.action}
+                  </span>
+                </div>
+                <div className="flex items-center gap-2.5 shrink-0">
+                  <span className="text-[11px] text-[#0D3E7C]/55 hidden sm:inline">
+                    {new Date(log.createdAt).toLocaleTimeString("en-IN", {
+                      hour: "2-digit",
+                      minute: "2-digit",
+                    })}
+                  </span>
+                  <span
+                    className={`rounded-full px-2 py-0.5 text-[10px] font-semibold ${
+                      isDenied
+                        ? "bg-red-50 border border-red-200 text-[#DC2626]"
+                        : "bg-emerald-50 border border-emerald-200 text-emerald-700"
+                    }`}
+                  >
+                    {log.status}
+                  </span>
+                </div>
               </div>
-              <div className="flex items-center gap-2.5 shrink-0">
-                <span className="text-[11px] text-neutral-400 hidden sm:inline">
-                  {new Date(log.createdAt).toLocaleTimeString("en-IN", {
-                    hour: "2-digit",
-                    minute: "2-digit",
-                  })}
-                </span>
-                <span className="rounded-full bg-emerald-50 border border-emerald-200/70 px-2 py-0.5 text-[10px] font-medium text-emerald-700">
-                  {log.status}
-                </span>
-              </div>
-            </div>
-          ))}
+            );
+          })}
         </div>
       </section>
     </div>
@@ -265,7 +316,7 @@ export default function DashboardPage() {
   return (
     <Suspense
       fallback={
-        <div className="rounded-2xl bg-white p-6 text-sm text-neutral-500 ring-1 ring-black/[0.05]">
+        <div className="rounded-2xl bg-white p-6 text-sm text-[#0D3E7C] border border-[#CCE9FF]">
           Loading command center...
         </div>
       }

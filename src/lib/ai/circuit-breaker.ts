@@ -2,6 +2,21 @@ import { and, eq, gte, sql } from "drizzle-orm";
 import { db } from "@/db";
 import { aiUsageLogs } from "@/db/schema";
 
+function getStartOfIstDayUtc(): Date {
+  const IST_OFFSET_MS = 5.5 * 60 * 60 * 1000;
+  const nowIst = new Date(Date.now() + IST_OFFSET_MS);
+  const utcMidnightIst = Date.UTC(
+    nowIst.getUTCFullYear(),
+    nowIst.getUTCMonth(),
+    nowIst.getUTCDate(),
+    0,
+    0,
+    0,
+    0
+  );
+  return new Date(utcMidnightIst - IST_OFFSET_MS);
+}
+
 export async function checkDailyTokenBudget(userId: string): Promise<{
   allowed: boolean;
   usedToday: number;
@@ -9,8 +24,7 @@ export async function checkDailyTokenBudget(userId: string): Promise<{
   warning80: boolean;
 }> {
   const limit = Number(process.env.SAMIRA_DAILY_TOKEN_LIMIT ?? "100000");
-  const startOfDay = new Date();
-  startOfDay.setHours(0, 0, 0, 0);
+  const startOfDay = getStartOfIstDayUtc();
 
   const [row] = await db
     .select({

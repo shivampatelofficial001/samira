@@ -1,22 +1,42 @@
 @import "tailwindcss";
 
 :root {
-  --background: #fbfbfd;
-  --foreground: #111827;
+  --background: #f4f8ff;
+  --foreground: #0a1f44;
+  --brand-primary: #1579e6;
+  --brand-deep: #0d3e7c;
+  --brand-lavender: #9671f6;
+  --sky-soft: #cce9ff;
+  --sky-mid: #99d3ff;
+  --sky-bright: #5baff9;
+  --danger: #dc2626;
 }
 
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  --font-sans: var(--font-sans), var(--font-gujarati), -apple-system,
+    BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --font-display: var(--font-display), var(--font-gujarati), sans-serif;
+  --font-mono: var(--font-mono), ui-monospace, SFMono-Regular, monospace;
 }
 
 html,
 body {
   background-color: var(--background);
   color: var(--foreground);
-  font-family: var(--font-sans), -apple-system, BlinkMacSystemFont, "Segoe UI",
-    Roboto, sans-serif;
+  font-family: var(--font-sans), var(--font-gujarati), sans-serif;
   -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+h1,
+h2,
+h3 {
+  font-family: var(--font-display), var(--font-gujarati), sans-serif;
+}
+
+::selection {
+  background-color: #1579e6;
+  color: #ffffff;
 }

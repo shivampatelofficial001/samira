@@ -1,25 +1,37 @@
 import { NextResponse } from "next/server";
 import bcrypt from "bcryptjs";
 import { eq } from "drizzle-orm";
+import { z } from "zod";
 import { db } from "@/db";
 import { users, workspaces } from "@/db/schema";
 import { recordAuditLog } from "@/lib/audit";
+import { checkRateLimit, parseJsonBody } from "@/lib/validation";
+
+const registerSchema = z.object({
+  name: z.string().trim().min(2).max(100),
+  email: z.string().trim().toLowerCase().email().max(160),
+  password: z.string().min(8).max(128),
+});
 
 export async function POST(request: Request) {
+  const ip =
+    request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ?? "unknown";
+
+  if (!checkRateLimit(`register:${ip}`, 5, 60_000)) {
+    return NextResponse.json(
+      { error: "Too many registration attempts. Please wait a minute." },
+      { status: 429 }
+    );
+  }
+
+  const parsed = await parseJsonBody(request, registerSchema);
+  if ("errorResponse" in parsed) {
+    return parsed.errorResponse;
+  }
+
+  const { name, email, password } = parsed.data;
+
   try {
-    const body = await request.json();
-    const name = typeof body?.name === "string" ? body.name.trim() : "";
-    const email =
-      typeof body?.email === "string" ? body.email.trim().toLowerCase() : "";
-    const password = typeof body?.password === "string" ? body.password : "";
-
-    if (!name || !email || password.length < 8) {
-      return NextResponse.json(
-        { error: "Name, valid email, and password (min 8 chars) are required." },
-        { status: 400 }
-      );
-    }
-
     const [existing] = await db
       .select({ id: users.id })
       .from(users)
@@ -31,6 +43,7 @@ export async function POST(request: Request) {
         action: "AUTH_REGISTER_DENIED",
         resource: "auth:register",
         status: "denied",
+        ipAddress: ip,
         metadata: { email, reason: "email_exists" },
       });
       return NextResponse.json(
@@ -47,7 +60,7 @@ export async function POST(request: Request) {
         name,
         email,
         passwordHash,
-        role: "owner",
+        role: "user",
         preferredLanguage: "gu",
       })
       .returning({
@@ -76,7 +89,8 @@ export async function POST(request: Request) {
       action: "AUTH_REGISTER",
       resource: "auth:register",
       status: "success",
-      metadata: { email: createdUser.email },
+      ipAddress: ip,
+      metadata: { email: createdUser.email, role: "user" },
     });
 
     return NextResponse.json({ user: createdUser }, { status: 201 });

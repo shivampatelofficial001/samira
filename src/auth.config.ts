@@ -32,14 +32,14 @@ export const authConfig: NextAuthConfig = {
     jwt({ token, user }) {
       if (user) {
         token.id = user.id;
-        token.role = user.role ?? "owner";
+        token.role = user.role ?? "user";
       }
       return token;
     },
     session({ session, token }) {
       if (session.user && token.id) {
         session.user.id = token.id as string;
-        session.user.role = (token.role as string) ?? "owner";
+        session.user.role = (token.role as string) ?? "user";
       }
       return session;
     },

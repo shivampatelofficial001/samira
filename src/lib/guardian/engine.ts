@@ -1,6 +1,6 @@
 import { and, eq } from "drizzle-orm";
 import { db } from "@/db";
-import { actionApprovals } from "@/db/schema";
+import { actionApprovals, tasks } from "@/db/schema";
 import { recordAuditLog } from "@/lib/audit";
 
 export type RiskLevel = "low" | "medium" | "high" | "critical";
@@ -81,8 +81,26 @@ export async function decideGuardedAction(input: {
     return null;
   }
 
-  const executionStatus =
-    input.decision === "approved" ? "executed" : "rolled_back";
+  let executionStatus = "rolled_back";
+
+  if (input.decision === "approved") {
+    if (existing.actionType === "create_task") {
+      const taskTitle =
+        typeof existing.previewPayload?.title === "string"
+          ? existing.previewPayload.title
+          : existing.title;
+      await db.insert(tasks).values({
+        userId: input.userId,
+        workspaceType: existing.workspaceType,
+        title: taskTitle,
+        priority: "medium",
+        status: "pending",
+      });
+      executionStatus = "executed";
+    } else {
+      executionStatus = "approved_awaiting_connector";
+    }
+  }
 
   const [updated] = await db
     .update(actionApprovals)
@@ -111,6 +129,7 @@ export async function decideGuardedAction(input: {
     metadata: {
       actionType: existing.actionType,
       riskLevel: existing.riskLevel,
+      executionStatus,
     },
   });
 

@@ -4,9 +4,10 @@ import { z } from "zod";
 import { auth } from "@/auth";
 import { db } from "@/db";
 import { projects } from "@/db/schema";
+import { isValidUuid, parseJsonBody } from "@/lib/validation";
 
 const patchSchema = z.object({
-  status: z.enum(["planning", "active", "review", "completed"]).optional(),
+  status: z.enum(["planning", "active", "review", "completed"]),
 });
 
 export async function PATCH(
@@ -19,10 +20,13 @@ export async function PATCH(
   }
 
   const { id } = await context.params;
-  const body = await request.json();
-  const parsed = patchSchema.safeParse(body);
-  if (!parsed.success || !parsed.data.status) {
-    return NextResponse.json({ error: "Invalid status." }, { status: 400 });
+  if (!isValidUuid(id)) {
+    return NextResponse.json({ error: "Invalid project ID." }, { status: 400 });
+  }
+
+  const parsed = await parseJsonBody(request, patchSchema);
+  if ("errorResponse" in parsed) {
+    return parsed.errorResponse;
   }
 
   const [updated] = await db
@@ -48,6 +52,10 @@ export async function DELETE(
   }
 
   const { id } = await context.params;
+  if (!isValidUuid(id)) {
+    return NextResponse.json({ error: "Invalid project ID." }, { status: 400 });
+  }
+
   const [deleted] = await db
     .delete(projects)
     .where(and(eq(projects.id, id), eq(projects.userId, session.user.id)))

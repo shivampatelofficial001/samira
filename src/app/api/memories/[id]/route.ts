@@ -6,10 +6,11 @@ import { db } from "@/db";
 import { memories } from "@/db/schema";
 import { recordAuditLog } from "@/lib/audit";
 import { generateEmbedding } from "@/lib/memory/embeddings";
+import { isValidUuid, parseJsonBody } from "@/lib/validation";
 
 const updateSchema = z.object({
-  title: z.string().min(2).max(120).optional(),
-  content: z.string().min(2).max(2000).optional(),
+  title: z.string().trim().min(2).max(120).optional(),
+  content: z.string().trim().min(2).max(2000).optional(),
   category: z
     .enum([
       "preference",
@@ -33,10 +34,13 @@ export async function PATCH(
   }
 
   const { id } = await context.params;
-  const body = await request.json();
-  const parsed = updateSchema.safeParse(body);
-  if (!parsed.success) {
-    return NextResponse.json({ error: "Invalid update payload." }, { status: 400 });
+  if (!isValidUuid(id)) {
+    return NextResponse.json({ error: "Invalid memory ID." }, { status: 400 });
+  }
+
+  const parsed = await parseJsonBody(request, updateSchema);
+  if ("errorResponse" in parsed) {
+    return parsed.errorResponse;
   }
 
   const [existing] = await db
@@ -49,8 +53,8 @@ export async function PATCH(
     return NextResponse.json({ error: "Memory not found." }, { status: 404 });
   }
 
-  const nextTitle = parsed.data.title?.trim() ?? existing.title;
-  const nextContent = parsed.data.content?.trim() ?? existing.content;
+  const nextTitle = parsed.data.title ?? existing.title;
+  const nextContent = parsed.data.content ?? existing.content;
   const embedding = await generateEmbedding(`${nextTitle}\n${nextContent}`);
 
   const [updated] = await db
@@ -95,6 +99,9 @@ export async function DELETE(
   }
 
   const { id } = await context.params;
+  if (!isValidUuid(id)) {
+    return NextResponse.json({ error: "Invalid memory ID." }, { status: 400 });
+  }
 
   const [deleted] = await db
     .delete(memories)

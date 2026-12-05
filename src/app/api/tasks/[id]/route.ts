@@ -5,11 +5,12 @@ import { auth } from "@/auth";
 import { db } from "@/db";
 import { tasks } from "@/db/schema";
 import { recordAuditLog } from "@/lib/audit";
+import { isValidUuid, parseJsonBody } from "@/lib/validation";
 
 const patchSchema = z.object({
   status: z.enum(["pending", "in_progress", "completed"]).optional(),
   priority: z.enum(["low", "medium", "high"]).optional(),
-  title: z.string().min(2).max(200).optional(),
+  title: z.string().trim().min(2).max(200).optional(),
 });
 
 export async function PATCH(
@@ -22,10 +23,13 @@ export async function PATCH(
   }
 
   const { id } = await context.params;
-  const body = await request.json();
-  const parsed = patchSchema.safeParse(body);
-  if (!parsed.success) {
-    return NextResponse.json({ error: "Invalid update payload." }, { status: 400 });
+  if (!isValidUuid(id)) {
+    return NextResponse.json({ error: "Invalid task ID." }, { status: 400 });
+  }
+
+  const parsed = await parseJsonBody(request, patchSchema);
+  if ("errorResponse" in parsed) {
+    return parsed.errorResponse;
   }
 
   const [existing] = await db
@@ -43,7 +47,7 @@ export async function PATCH(
     .set({
       status: parsed.data.status ?? existing.status,
       priority: parsed.data.priority ?? existing.priority,
-      title: parsed.data.title?.trim() ?? existing.title,
+      title: parsed.data.title ?? existing.title,
       updatedAt: new Date(),
     })
     .where(and(eq(tasks.id, id), eq(tasks.userId, session.user.id)))
@@ -62,6 +66,10 @@ export async function DELETE(
   }
 
   const { id } = await context.params;
+  if (!isValidUuid(id)) {
+    return NextResponse.json({ error: "Invalid task ID." }, { status: 400 });
+  }
+
   const [deleted] = await db
     .delete(tasks)
     .where(and(eq(tasks.id, id), eq(tasks.userId, session.user.id)))

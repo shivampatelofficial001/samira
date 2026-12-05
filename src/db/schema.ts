@@ -19,7 +19,7 @@ export const users = pgTable("users", {
   emailVerified: timestamp("emailVerified", { mode: "date" }),
   image: text("image"),
   passwordHash: text("password_hash"),
-  role: text("role").notNull().default("owner"),
+  role: text("role").notNull().default("user"),
   preferredLanguage: text("preferred_language").notNull().default("gu"),
   createdAt: timestamp("created_at", { mode: "date" }).defaultNow().notNull(),
   updatedAt: timestamp("updated_at", { mode: "date" }).defaultNow().notNull(),
