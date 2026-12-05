@@ -5,9 +5,12 @@ import { and, desc, eq } from "drizzle-orm";
 import { auth } from "@/auth";
 import { db } from "@/db";
 import {
+  actionApprovals,
   conversations,
   knowledgeDocs,
   messages as messagesTable,
+  projects,
+  tasks,
 } from "@/db/schema";
 import { resolveAIModel } from "@/lib/ai/provider";
 import {
@@ -23,6 +26,8 @@ import {
   recordAgentExecution,
   selectAgentForRequest,
 } from "@/lib/agents/orchestrator";
+
+export const maxDuration = 60;
 import type { AgentId } from "@/lib/agents/registry";
 import { recordAuditLog } from "@/lib/audit";
 import { parseJsonBody } from "@/lib/validation";
@@ -161,7 +166,13 @@ export async function POST(request: Request) {
       content: latestUserMessage.content,
     });
 
-    const [relevantMemories, workspaceDocs] = await Promise.all([
+    const [
+      relevantMemories,
+      workspaceDocs,
+      recentTasks,
+      userProjects,
+      pendingApprovals,
+    ] = await Promise.all([
       searchRelevantMemories({
         userId,
         workspaceType: workspace,
@@ -183,7 +194,80 @@ export async function POST(request: Request) {
         )
         .orderBy(desc(knowledgeDocs.updatedAt))
         .limit(3),
+      db
+        .select({
+          title: tasks.title,
+          status: tasks.status,
+          priority: tasks.priority,
+          dueAt: tasks.dueAt,
+        })
+        .from(tasks)
+        .where(
+          and(
+            eq(tasks.userId, userId),
+            eq(tasks.workspaceType, workspace)
+          )
+        )
+        .orderBy(desc(tasks.updatedAt))
+        .limit(12),
+      db
+        .select({
+          name: projects.name,
+          status: projects.status,
+          githubRepo: projects.githubRepo,
+        })
+        .from(projects)
+        .where(eq(projects.userId, userId))
+        .orderBy(desc(projects.updatedAt))
+        .limit(5),
+      db
+        .select({
+          title: actionApprovals.title,
+          actionType: actionApprovals.actionType,
+          riskLevel: actionApprovals.riskLevel,
+          approvalStatus: actionApprovals.approvalStatus,
+        })
+        .from(actionApprovals)
+        .where(
+          and(
+            eq(actionApprovals.userId, userId),
+            eq(actionApprovals.approvalStatus, "pending")
+          )
+        )
+        .orderBy(desc(actionApprovals.createdAt))
+        .limit(5),
     ]);
+
+    const openTasks = recentTasks.filter((t) => t.status !== "done").slice(0, 8);
+    const liveTaskContext =
+      openTasks.length > 0
+        ? "\n\nOpen Workspace Tasks:\n" +
+          openTasks
+            .map(
+              (t) =>
+                `- [${t.priority}] ${t.title} (${t.status}${t.dueAt ? ", due " + new Date(t.dueAt).toLocaleDateString("en-IN") : ""})`
+            )
+            .join("\n")
+        : "";
+    const liveProjectContext =
+      userProjects.length > 0
+        ? "\n\nAlphabet Infosystems & Active Projects:\n" +
+          userProjects
+            .map(
+              (p) =>
+                `- ${p.name} [${p.status}]${p.githubRepo ? " (" + p.githubRepo + ")" : ""}`
+            )
+            .join("\n")
+        : "";
+    const liveApprovalContext =
+      pendingApprovals.length > 0
+        ? "\n\nPending Action Guardian Approvals:\n" +
+          pendingApprovals
+            .map((a) => `- [${a.riskLevel}] ${a.title} (${a.actionType})`)
+            .join("\n")
+        : "";
+    const founderIdentityContext =
+      "\n\nCore Founder & Company Context: Shivam Patel is the Founder of Alphabet Infosystems (core services: Website Development, ERP Systems, SaaS Products, AI Automation, Business Software Solutions).";
 
     const memoryContext =
       relevantMemories.length > 0
@@ -209,13 +293,18 @@ export async function POST(request: Request) {
         language,
         workspace,
       }) +
+      founderIdentityContext +
       agentContext +
       memoryContext +
-      knowledgeContext;
+      knowledgeContext +
+      liveTaskContext +
+      liveProjectContext +
+      liveApprovalContext;
 
     const result = streamText({
       model: resolved.model,
       system,
+      maxOutputTokens: 2048,
       messages: messages.map((m) => ({
         role: m.role,
         content: m.content,
