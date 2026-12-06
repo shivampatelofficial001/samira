@@ -1,0 +1,112 @@
+import { NextResponse } from "next/server";
+import { and, desc, eq, gte, sql } from "drizzle-orm";
+import { auth } from "@/auth";
+import { db } from "@/db";
+import { agentExecutions, auditLogs } from "@/db/schema";
+import { checkDailyTokenBudget } from "@/lib/ai/circuit-breaker";
+import { getAvailableProviders, type AIProviderName } from "@/lib/ai/provider";
+
+export async function GET() {
+  const session = await auth();
+  if (!session?.user?.id) {
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
+
+  const userId = session.user.id;
+  const dbStart = Date.now();
+  let dbHealthy = false;
+  let dbLatencyMs = 0;
+
+  try {
+    await db.execute(sql`SELECT 1`);
+    dbHealthy = true;
+    dbLatencyMs = Date.now() - dbStart;
+  } catch {
+    dbHealthy = false;
+    dbLatencyMs = Date.now() - dbStart;
+  }
+
+  const since24h = new Date(Date.now() - 24 * 60 * 60_000);
+
+  const [budget, recentAudits, recentAgents, deniedRow, errorRow] =
+    await Promise.all([
+      checkDailyTokenBudget(userId),
+      db
+        .select({
+          id: auditLogs.id,
+          action: auditLogs.action,
+          resource: auditLogs.resource,
+          status: auditLogs.status,
+          workspaceType: auditLogs.workspaceType,
+          createdAt: auditLogs.createdAt,
+        })
+        .from(auditLogs)
+        .where(eq(auditLogs.userId, userId))
+        .orderBy(desc(auditLogs.createdAt))
+        .limit(15),
+      db
+        .select({
+          id: agentExecutions.id,
+          agentName: agentExecutions.agentName,
+          intent: agentExecutions.intent,
+          status: agentExecutions.status,
+          durationMs: agentExecutions.durationMs,
+          workspaceType: agentExecutions.workspaceType,
+          createdAt: agentExecutions.createdAt,
+        })
+        .from(agentExecutions)
+        .where(eq(agentExecutions.userId, userId))
+        .orderBy(desc(agentExecutions.createdAt))
+        .limit(10),
+      db
+        .select({ count: sql<number>`count(*)::int` })
+        .from(auditLogs)
+        .where(
+          and(
+            eq(auditLogs.userId, userId),
+            eq(auditLogs.status, "denied"),
+            gte(auditLogs.createdAt, since24h)
+          )
+        ),
+      db
+        .select({ count: sql<number>`count(*)::int` })
+        .from(auditLogs)
+        .where(
+          and(
+            eq(auditLogs.userId, userId),
+            eq(auditLogs.status, "error"),
+            gte(auditLogs.createdAt, since24h)
+          )
+        ),
+    ]);
+
+  const providers = getAvailableProviders();
+  const envDefault = process.env.SAMIRA_DEFAULT_PROVIDER as
+    | AIProviderName
+    | undefined;
+  const defaultProvider =
+    envDefault && providers.includes(envDefault)
+      ? envDefault
+      : (providers[0] ?? "cloudflare");
+
+  return NextResponse.json({
+    checkedAt: new Date().toISOString(),
+    database: {
+      healthy: dbHealthy,
+      latencyMs: dbLatencyMs,
+    },
+    ai: {
+      providers,
+      defaultProvider,
+      usedToday: budget.usedToday,
+      limit: budget.limit,
+      warning80: budget.warning80,
+    },
+    security24h: {
+      deniedCount: Number(deniedRow[0]?.count ?? 0),
+      errorCount: Number(errorRow[0]?.count ?? 0),
+    },
+    recentAudits,
+    recentAgents,
+  });
+}

@@ -1,9 +1,16 @@
-export function SamiraLogo() {
+import Image from "next/image";
+
+export function SamiraLogo({ className = "h-9 w-auto" }: { className?: string }) {
   return (
-    <div className="inline-flex items-center justify-center px-3.5 py-1.5 rounded-[16px] bg-[#FFFBFF] border-2 border-dashed border-[#C9A24B] shrink-0">
-      <span className="text-[11px] font-semibold tracking-widest text-[#795902]">
-        YOUR LOGO
-      </span>
+    <div className="inline-flex items-center shrink-0">
+      <Image
+        src="/samira-logo.png"
+        alt="SAMIRA by Alphabet Infosystems"
+        width={144}
+        height={36}
+        priority
+        className={`${className} object-contain select-none`}
+      />
     </div>
   );
 }

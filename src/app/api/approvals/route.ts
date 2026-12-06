@@ -5,6 +5,7 @@ import { auth } from "@/auth";
 import { db } from "@/db";
 import { actionApprovals } from "@/db/schema";
 import { proposeGuardedAction } from "@/lib/guardian/engine";
+import { parseJsonBody } from "@/lib/validation";
 
 const proposeSchema = z.object({
   workspaceType: z.enum(["personal", "business"]).default("business"),
@@ -35,10 +36,9 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
-  const body = await request.json();
-  const parsed = proposeSchema.safeParse(body);
-  if (!parsed.success) {
-    return NextResponse.json({ error: "Invalid approval request." }, { status: 400 });
+  const parsed = await parseJsonBody(request, proposeSchema);
+  if ("errorResponse" in parsed) {
+    return parsed.errorResponse;
   }
 
   const created = await proposeGuardedAction({

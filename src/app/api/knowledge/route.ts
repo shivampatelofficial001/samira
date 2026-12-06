@@ -15,6 +15,7 @@ import { db } from "@/db";
 import { knowledgeDocs } from "@/db/schema";
 import { generateEmbedding } from "@/lib/memory/embeddings";
 import { recordAuditLog } from "@/lib/audit";
+import { parseJsonBody } from "@/lib/validation";
 
 const createDocSchema = z.object({
   workspaceType: z.enum(["personal", "business"]).default("business"),
@@ -96,10 +97,9 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
-  const body = await request.json();
-  const parsed = createDocSchema.safeParse(body);
-  if (!parsed.success) {
-    return NextResponse.json({ error: "Invalid document." }, { status: 400 });
+  const parsed = await parseJsonBody(request, createDocSchema);
+  if ("errorResponse" in parsed) {
+    return parsed.errorResponse;
   }
 
   const embedding = await generateEmbedding(

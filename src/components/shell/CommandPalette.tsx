@@ -3,11 +3,13 @@
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import {
+  Activity,
   Bell,
   BookOpen,
   Brain,
   Briefcase,
   Cpu,
+  Download,
   LayoutGrid,
   MessageSquare,
   Search,
@@ -20,13 +22,15 @@ import {
 const routes = [
   { href: "/dashboard", label: "Overview Command Center", group: "Core", icon: LayoutGrid },
   { href: "/dashboard/chat", label: "Samira AI Chat & Voice", group: "Intelligence", icon: MessageSquare },
-  { href: "/dashboard/memory", label: "Memory Inspector (pgvector)", group: "Intelligence", icon: Brain },
+  { href: "/dashboard/memory", label: "Memory Inspector (RAG)", group: "Intelligence", icon: Brain },
   { href: "/dashboard/agents", label: "Agent Mesh (8 Agents)", group: "Intelligence", icon: Cpu },
   { href: "/dashboard/personal", label: "Personal Workspace", group: "Workspaces", icon: User },
   { href: "/dashboard/business", label: "Alphabet Infosystems", group: "Workspaces", icon: Briefcase },
   { href: "/dashboard/knowledge", label: "Knowledge Center", group: "Workspaces", icon: BookOpen },
   { href: "/dashboard/workflows", label: "Workflow Automation", group: "Control", icon: Workflow },
   { href: "/dashboard/notifications", label: "Action Guardian Approvals", group: "Control", icon: Bell },
+  { href: "/dashboard/diagnostics", label: "Self-Diagnostics & Health", group: "System", icon: Activity },
+  { href: "/dashboard/export", label: "Export Center", group: "System", icon: Download },
   { href: "/dashboard/settings", label: "Account & Settings", group: "System", icon: Settings },
 ];
 
@@ -64,10 +68,11 @@ export function CommandPalette() {
       <button
         type="button"
         onClick={() => setOpen(true)}
-        className="inline-flex items-center gap-1.5 rounded-xl border border-[#C3C6D7] bg-white px-2.5 py-1.5 text-xs font-medium text-[#434655] shadow-[0_1px_2px_rgba(11,28,48,0.05)] hover:border-[#2F6BFF] transition"
+        title="Quick Jump (Ctrl+K)"
+        className="inline-flex items-center gap-1.5 rounded-full border border-[#C3C5D8] bg-white/85 px-2.5 py-1.5 text-xs font-medium text-[#434655] shadow-xs hover:border-[#2F6BFF] hover:text-[#0051DF] transition"
       >
         <Search className="h-3.5 w-3.5 text-[#0051DF]" />
-        <span className="hidden sm:inline">Menu</span>
+        <span className="hidden sm:inline">Jump</span>
       </button>
 
       {open && (
@@ -86,7 +91,7 @@ export function CommandPalette() {
                 autoFocus
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
-                placeholder="Jump to Business, Knowledge, Workflows..."
+                placeholder="Jump to Diagnostics, Business, Knowledge..."
                 className="flex-1 bg-transparent text-sm text-[#0B1C30] outline-none placeholder:text-[#434655]/45"
               />
               <button

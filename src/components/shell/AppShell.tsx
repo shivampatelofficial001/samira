@@ -4,6 +4,7 @@ import { useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
+  Activity,
   Bell,
   BookOpen,
   Brain,
@@ -19,6 +20,7 @@ import {
   Workflow,
   X,
 } from "lucide-react";
+import { CommandPalette } from "./CommandPalette";
 import { SamiraLogo } from "./SamiraLogo";
 
 interface AppShellProps {
@@ -38,8 +40,9 @@ const sidebarNav = [
   { href: "/dashboard/knowledge", label: "Knowledge Center", icon: BookOpen },
   { href: "/dashboard/agents", label: "Agent Mesh", icon: Cpu },
   { href: "/dashboard/workflows", label: "Automation", icon: Workflow },
-  { href: "/dashboard/export", label: "Export Center", icon: Download },
   { href: "/dashboard/notifications", label: "Action Guardian", icon: Bell },
+  { href: "/dashboard/diagnostics", label: "Self-Diagnostics", icon: Activity },
+  { href: "/dashboard/export", label: "Export Center", icon: Download },
   { href: "/dashboard/settings", label: "Settings", icon: Settings },
 ];
 
@@ -49,6 +52,7 @@ const moreItems = [
   { href: "/dashboard/knowledge", label: "Knowledge Center", icon: BookOpen, bg: "bg-[#F4EEFF]", color: "text-[#603CE2]" },
   { href: "/dashboard/agents", label: "Agent Mesh", icon: Cpu, bg: "bg-[#EFF0FF]", color: "text-[#2F6BFF]" },
   { href: "/dashboard/workflows", label: "Automation", icon: Workflow, bg: "bg-[#FFEFD4]", color: "text-[#795902]" },
+  { href: "/dashboard/diagnostics", label: "Self-Diagnostics", icon: Activity, bg: "bg-[#E6FBF6]", color: "text-[#006B5F]" },
   { href: "/dashboard/export", label: "Export & Downloads", icon: Download, bg: "bg-[#FFECEC]", color: "text-[#BC0B3B]" },
   { href: "/dashboard/notifications", label: "Action Guardian", icon: Bell, bg: "bg-[#FFEFD4]", color: "text-[#795902]" },
   { href: "/dashboard/settings", label: "Settings", icon: Settings, bg: "bg-white", color: "text-[#0B1C30]" },
@@ -68,8 +72,9 @@ export function AppShell({
     <div className="min-h-screen text-[#0B1C30] flex flex-col md:flex-row">
       {/* Desktop Frosted Glass Sidebar (Light Only) */}
       <aside className="hidden md:flex md:w-[250px] md:flex-col md:fixed md:inset-y-0 bg-white/65 backdrop-blur-xl border-r border-white/85 shadow-[0_12px_32px_-8px_rgba(47,107,255,0.10)]">
-        <div className="px-5 py-5 border-b border-white/80 flex items-center justify-between">
-          <SamiraLogo />
+        <div className="px-4 py-4 border-b border-white/80 flex items-center justify-between gap-2">
+          <SamiraLogo className="h-9 w-auto" />
+          <CommandPalette />
         </div>
 
         <nav className="flex-1 px-3 py-4 space-y-1 overflow-y-auto">
@@ -117,15 +122,16 @@ export function AppShell({
       </aside>
 
       {/* Mobile Sticky Frosted Glass Top Bar */}
-      <header className="md:hidden sticky top-0 z-20 px-4 pt-4 pb-3 backdrop-blur-xl bg-[#F8F9FF]/70 border-b border-white/80 flex items-center justify-between gap-3">
-        <SamiraLogo />
+      <header className="md:hidden sticky top-0 z-20 px-4 pt-3 pb-2.5 backdrop-blur-xl bg-[#F8F9FF]/75 border-b border-white/80 flex items-center justify-between gap-2">
+        <SamiraLogo className="h-8 w-auto" />
         <div className="flex items-center gap-2">
+          <CommandPalette />
           <Link
             href="/dashboard/notifications"
             aria-label="Notifications"
-            className="relative inline-flex items-center justify-center w-10 h-10 rounded-full bg-white/85 text-[#0B1C30] border border-[#C3C5D8] shadow-xs hover:bg-white transition"
+            className="relative inline-flex items-center justify-center w-9 h-9 rounded-full bg-white/85 text-[#0B1C30] border border-[#C3C5D8] shadow-xs hover:bg-white transition"
           >
-            <Bell className="h-[18px] w-[18px] stroke-[1.75]" />
+            <Bell className="h-[17px] w-[17px] stroke-[1.75]" />
             {pendingAlertsCount > 0 && (
               <span className="absolute -top-1 -right-1 min-w-4 h-4 px-1 rounded-full bg-[#B91A24] text-white text-[10px] font-semibold flex items-center justify-center tabular-nums">
                 {pendingAlertsCount}
@@ -136,9 +142,9 @@ export function AppShell({
             <button
               type="submit"
               aria-label="Sign out"
-              className="inline-flex items-center justify-center w-10 h-10 rounded-full bg-white/85 text-[#434655] border border-[#C3C5D8] shadow-xs"
+              className="inline-flex items-center justify-center w-9 h-9 rounded-full bg-white/85 text-[#434655] border border-[#C3C5D8] shadow-xs"
             >
-              <LogOut className="h-[17px] w-[17px] stroke-[1.75]" />
+              <LogOut className="h-[16px] w-[16px] stroke-[1.75]" />
             </button>
           </form>
         </div>
@@ -246,7 +252,8 @@ export function AppShell({
                 pathname.startsWith("/dashboard/export") ||
                 pathname.startsWith("/dashboard/business") ||
                 pathname.startsWith("/dashboard/personal") ||
-                pathname.startsWith("/dashboard/workflows")
+                pathname.startsWith("/dashboard/workflows") ||
+                pathname.startsWith("/dashboard/diagnostics")
                   ? "bg-[#EFF0FF] text-[#0051DF] border border-[#C9A24B]/60"
                   : "text-[#434655] hover:bg-[#EFF4FF]"
               }`}

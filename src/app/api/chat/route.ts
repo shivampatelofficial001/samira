@@ -22,15 +22,13 @@ import {
   extractAndSaveImportantMemory,
   searchRelevantMemories,
 } from "@/lib/memory/engine";
-import {
-  recordAgentExecution,
-  selectAgentForRequest,
-} from "@/lib/agents/orchestrator";
-
-export const maxDuration = 60;
+import { recordAgentExecution } from "@/lib/agents/orchestrator";
+import { planBrainExecution } from "@/lib/brain/router";
 import type { AgentId } from "@/lib/agents/registry";
 import { recordAuditLog } from "@/lib/audit";
 import { parseJsonBody } from "@/lib/validation";
+
+export const maxDuration = 60;
 
 const chatRequestSchema = z.object({
   conversationId: z.string().uuid().optional(),
@@ -66,11 +64,14 @@ export async function POST(request: Request) {
     const { workspace, language, provider, agentId, messages } = parsed.data;
     const latestUserMessage = messages[messages.length - 1];
 
-    const plan = selectAgentForRequest({
+    const brainPlan = planBrainExecution({
       prompt: latestUserMessage.content,
       workspaceType: workspace,
+      language,
+      requestedProvider: provider,
       requestedAgentId: agentId as AgentId | undefined,
     });
+    const plan = brainPlan.orchestration;
 
     if (plan.status === "blocked") {
       await recordAgentExecution({
@@ -106,7 +107,7 @@ export async function POST(request: Request) {
       );
     }
 
-    const resolved = resolveAIModel(provider);
+    const resolved = resolveAIModel(provider, brainPlan.tier);
 
     let conversationId = parsed.data.conversationId;
 
@@ -157,6 +158,11 @@ export async function POST(request: Request) {
           { status: 403 }
         );
       }
+
+      await db
+        .update(conversations)
+        .set({ updatedAt: new Date() })
+        .where(eq(conversations.id, conversationId));
     }
 
     await db.insert(messagesTable).values({
@@ -173,53 +179,61 @@ export async function POST(request: Request) {
       userProjects,
       pendingApprovals,
     ] = await Promise.all([
-      searchRelevantMemories({
-        userId,
-        workspaceType: workspace,
-        query: latestUserMessage.content,
-        limit: 5,
-      }),
-      db
-        .select({
-          title: knowledgeDocs.title,
-          category: knowledgeDocs.category,
-          content: knowledgeDocs.content,
-        })
-        .from(knowledgeDocs)
-        .where(
-          and(
-            eq(knowledgeDocs.userId, userId),
-            eq(knowledgeDocs.workspaceType, workspace)
-          )
-        )
-        .orderBy(desc(knowledgeDocs.updatedAt))
-        .limit(3),
-      db
-        .select({
-          title: tasks.title,
-          status: tasks.status,
-          priority: tasks.priority,
-          dueAt: tasks.dueAt,
-        })
-        .from(tasks)
-        .where(
-          and(
-            eq(tasks.userId, userId),
-            eq(tasks.workspaceType, workspace)
-          )
-        )
-        .orderBy(desc(tasks.updatedAt))
-        .limit(12),
-      db
-        .select({
-          name: projects.name,
-          status: projects.status,
-          githubRepo: projects.githubRepo,
-        })
-        .from(projects)
-        .where(eq(projects.userId, userId))
-        .orderBy(desc(projects.updatedAt))
-        .limit(5),
+      brainPlan.contextNeeds.memory
+        ? searchRelevantMemories({
+            userId,
+            workspaceType: workspace,
+            query: latestUserMessage.content,
+            limit: 5,
+          })
+        : Promise.resolve([]),
+      brainPlan.contextNeeds.knowledge
+        ? db
+            .select({
+              title: knowledgeDocs.title,
+              category: knowledgeDocs.category,
+              content: knowledgeDocs.content,
+            })
+            .from(knowledgeDocs)
+            .where(
+              and(
+                eq(knowledgeDocs.userId, userId),
+                eq(knowledgeDocs.workspaceType, workspace)
+              )
+            )
+            .orderBy(desc(knowledgeDocs.updatedAt))
+            .limit(3)
+        : Promise.resolve([]),
+      brainPlan.contextNeeds.tasks
+        ? db
+            .select({
+              title: tasks.title,
+              status: tasks.status,
+              priority: tasks.priority,
+              dueAt: tasks.dueAt,
+            })
+            .from(tasks)
+            .where(
+              and(
+                eq(tasks.userId, userId),
+                eq(tasks.workspaceType, workspace)
+              )
+            )
+            .orderBy(desc(tasks.updatedAt))
+            .limit(12)
+        : Promise.resolve([]),
+      brainPlan.contextNeeds.projects
+        ? db
+            .select({
+              name: projects.name,
+              status: projects.status,
+              githubRepo: projects.githubRepo,
+            })
+            .from(projects)
+            .where(eq(projects.userId, userId))
+            .orderBy(desc(projects.updatedAt))
+            .limit(5)
+        : Promise.resolve([]),
       db
         .select({
           title: actionApprovals.title,
@@ -238,7 +252,9 @@ export async function POST(request: Request) {
         .limit(5),
     ]);
 
-    const openTasks = recentTasks.filter((t) => t.status !== "done").slice(0, 8);
+    const openTasks = recentTasks
+      .filter((t) => t.status !== "completed" && t.status !== "done")
+      .slice(0, 8);
     const liveTaskContext =
       openTasks.length > 0
         ? "\n\nOpen Workspace Tasks:\n" +
@@ -320,6 +336,10 @@ export async function POST(request: Request) {
               provider: resolved.provider,
               model: resolved.modelId,
             });
+            await db
+              .update(conversations)
+              .set({ updatedAt: new Date() })
+              .where(eq(conversations.id, conversationId));
           }
 
           const promptTokens = usage?.inputTokens ?? 0;
@@ -362,6 +382,7 @@ export async function POST(request: Request) {
         "X-Samira-Conversation-Id": conversationId,
         "X-Samira-Provider": resolved.provider,
         "X-Samira-Model": resolved.modelId,
+        "X-Samira-Brain-Tier": brainPlan.tier,
         "X-Samira-Agent-Id": plan.agent.id,
         "X-Samira-Agent-Name": plan.agent.name,
         "X-Samira-Fallback": String(resolved.fallbackUsed),

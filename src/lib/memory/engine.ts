@@ -25,6 +25,18 @@ export interface SaveMemoryInput {
   sourceConversationId?: string;
 }
 
+const MEMORY_SIGNAL_REGEX =
+  /(remember|prefer|always|never|my name|i am|we use|our project|deadline|client|alphabet|budget|goal|decision|યાદ|પસંદ|હંમેશા|મારું|અમારો|પ્રોજેક્ટ|ક્લાયન્ટ|निर्णय|याद|पसंद|प्रोजेक्ट|मेरा)/i;
+
+export function shouldAttemptMemoryExtraction(message: string): boolean {
+  const clean = message.trim();
+  if (clean.length < 30) return false;
+  if (clean.endsWith("?") && !MEMORY_SIGNAL_REGEX.test(clean)) {
+    return false;
+  }
+  return MEMORY_SIGNAL_REGEX.test(clean) || clean.length >= 120;
+}
+
 export async function saveMemory(input: SaveMemoryInput) {
   const textForVector = `${input.title}\n${input.content}`;
   const embedding = await generateEmbedding(textForVector);
@@ -70,7 +82,41 @@ export async function searchRelevantMemories(params: {
   limit?: number;
 }) {
   const maxItems = params.limit ?? 5;
-  const queryEmbedding = await generateEmbedding(params.query);
+  const cleanQuery = params.query.trim();
+  const keywords = cleanQuery
+    .split(/\s+/)
+    .filter((w) => w.length >= 3)
+    .slice(0, 3);
+
+  const keywordMatches =
+    keywords.length > 0
+      ? await db
+          .select({
+            id: memories.id,
+            category: memories.category,
+            title: memories.title,
+            content: memories.content,
+            importance: memories.importance,
+          })
+          .from(memories)
+          .where(
+            and(
+              eq(memories.userId, params.userId),
+              eq(memories.workspaceType, params.workspaceType),
+              gte(memories.importance, 3),
+              or(
+                ...keywords.flatMap((kw) => [
+                  ilike(memories.title, `%${kw}%`),
+                  ilike(memories.content, `%${kw}%`),
+                ])
+              )
+            )
+          )
+          .orderBy(desc(memories.importance), desc(memories.updatedAt))
+          .limit(maxItems)
+      : [];
+
+  const queryEmbedding = await generateEmbedding(cleanQuery);
 
   if (queryEmbedding) {
     const similarity = sql<number>`1 - (${cosineDistance(
@@ -99,31 +145,21 @@ export async function searchRelevantMemories(params: {
       .orderBy(desc(similarity), desc(memories.importance))
       .limit(maxItems);
 
-    if (vectorRows.length > 0) {
-      return vectorRows;
+    if (vectorRows.length > 0 || keywordMatches.length > 0) {
+      const seen = new Set<string>();
+      const merged = [];
+      for (const row of [...keywordMatches, ...vectorRows]) {
+        if (!seen.has(row.id)) {
+          seen.add(row.id);
+          merged.push(row);
+        }
+        if (merged.length >= maxItems) break;
+      }
+      return merged;
     }
   }
 
-  const pattern = `%${params.query.trim().slice(0, 60)}%`;
-  return db
-    .select({
-      id: memories.id,
-      category: memories.category,
-      title: memories.title,
-      content: memories.content,
-      importance: memories.importance,
-    })
-    .from(memories)
-    .where(
-      and(
-        eq(memories.userId, params.userId),
-        eq(memories.workspaceType, params.workspaceType),
-        gte(memories.importance, 3),
-        or(ilike(memories.title, pattern), ilike(memories.content, pattern))
-      )
-    )
-    .orderBy(desc(memories.importance), desc(memories.updatedAt))
-    .limit(maxItems);
+  return keywordMatches;
 }
 
 export async function extractAndSaveImportantMemory(params: {
@@ -133,12 +169,12 @@ export async function extractAndSaveImportantMemory(params: {
   conversationId: string;
   provider?: AIProviderName;
 }) {
-  if (params.userMessage.trim().length < 25) {
+  if (!shouldAttemptMemoryExtraction(params.userMessage)) {
     return;
   }
 
   try {
-    const resolved = resolveAIModel(params.provider);
+    const resolved = resolveAIModel(params.provider, "fast");
     const { text, usage } = await generateText({
       model: resolved.model,
       system:

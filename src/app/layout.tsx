@@ -31,9 +31,9 @@ const splineMono = Spline_Sans_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "SAMIRA — Personal & Business Intelligence",
+  title: "SAMIRA by Alphabet Infosystems — Personal & Business AI OS",
   description:
-    "Light-only frosted-glass Personal and Business AI Operating System for Shivam Patel & Alphabet Infosystems.",
+    "Light-only frosted-glass Personal and Business AI Operating Assistant by Alphabet Infosystems.",
 };
 
 export default function RootLayout({
