@@ -34,7 +34,7 @@ export function shouldAttemptMemoryExtraction(message: string): boolean {
   if (clean.endsWith("?") && !MEMORY_SIGNAL_REGEX.test(clean)) {
     return false;
   }
-  return MEMORY_SIGNAL_REGEX.test(clean) || clean.length >= 120;
+  return MEMORY_SIGNAL_REGEX.test(clean);
 }
 
 export async function saveMemory(input: SaveMemoryInput) {
@@ -177,6 +177,7 @@ export async function extractAndSaveImportantMemory(params: {
     const resolved = resolveAIModel(params.provider, "fast");
     const { text, usage } = await generateText({
       model: resolved.model,
+      maxOutputTokens: 120,
       system:
         'You are a strict memory filter. Decide if the user message states an enduring personal preference, important decision, project detail, Alphabet Infosystems business fact, or deadline worth saving long-term. Ignore casual greetings or one-off questions. Reply ONLY with valid JSON: {"save": false} OR {"save": true, "category": "preference|decision|project|business|relationship|fact", "title": "short 3-6 word title", "content": "concise factual summary", "importance": 3}.',
       prompt: params.userMessage,

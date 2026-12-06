@@ -184,7 +184,7 @@ export async function POST(request: Request) {
             userId,
             workspaceType: workspace,
             query: latestUserMessage.content,
-            limit: 5,
+            limit: 3,
           })
         : Promise.resolve([]),
       brainPlan.contextNeeds.knowledge
@@ -249,7 +249,7 @@ export async function POST(request: Request) {
           )
         )
         .orderBy(desc(actionApprovals.createdAt))
-        .limit(5),
+        .limit(3),
     ]);
 
     const openTasks = recentTasks
@@ -289,7 +289,7 @@ export async function POST(request: Request) {
       relevantMemories.length > 0
         ? "\n\nRelevant Long-Term Memories:\n" +
           relevantMemories
-            .map((m) => `- [${m.category}] ${m.title}: ${m.content}`)
+            .map((m) => `- [${m.category}] ${m.title}: ${m.content.slice(0, 150)}`)
             .join("\n")
         : "";
 
@@ -297,7 +297,7 @@ export async function POST(request: Request) {
       workspaceDocs.length > 0
         ? "\n\nRelevant Knowledge Center Notes:\n" +
           workspaceDocs
-            .map((d) => `- [${d.category}] ${d.title}: ${d.content.slice(0, 300)}`)
+            .map((d) => `- [${d.category}] ${d.title}: ${d.content.slice(0, 180)}`)
             .join("\n")
         : "";
 
@@ -320,10 +320,13 @@ export async function POST(request: Request) {
     const result = streamText({
       model: resolved.model,
       system,
-      maxOutputTokens: 2048,
-      messages: messages.map((m) => ({
+      maxOutputTokens: brainPlan.tier === "fast" ? 512 : 1536,
+      messages: messages.slice(-8).map((m, idx, arr) => ({
         role: m.role,
-        content: m.content,
+        content:
+          m.role === "assistant" && idx < arr.length - 2 && m.content.length > 450
+            ? m.content.slice(0, 450) + "..."
+            : m.content,
       })),
       onFinish: ({ text, usage }) => {
         after(async () => {
