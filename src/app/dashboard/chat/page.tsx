@@ -1,5 +1,7 @@
 "use client";
 
+import Image from "next/image";
+
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
   ArrowUp,
@@ -8,7 +10,6 @@ import {
   Mic,
   MicOff,
   Plus,
-  Sparkles,
   Trash2,
   User,
   Volume2,
@@ -523,8 +524,15 @@ export default function ChatPage() {
       <div className="flex-1 overflow-y-auto p-4 sm:p-6 space-y-4 bg-[#F2F3FF]">
         {messages.length === 0 ? (
           <div className="h-full flex flex-col items-center justify-center text-center px-4">
-            <div className="h-12 w-12 rounded-2xl bg-gradient-to-br from-[#9671F6] to-[#0051DF] text-white flex items-center justify-center shadow-[0_6px_18px_rgba(150,113,246,0.3)] mb-4">
-              <Sparkles className="h-5 w-5" />
+            <div className="h-14 w-14 rounded-2xl bg-white/85 border border-white shadow-[0_10px_28px_-6px_rgba(47,107,255,0.22)] flex items-center justify-center mb-4 p-2">
+              <Image
+                src="/samira-stars-icon.png"
+                alt="Samira"
+                width={44}
+                height={44}
+                priority
+                className="h-full w-full object-contain select-none"
+              />
             </div>
             <h2 className="text-base font-bold tracking-tight text-[#0B1C30]">
               How can Samira help today?
