@@ -1,15 +1,34 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { Play, Plus, ShieldCheck, Workflow } from "lucide-react";
+import { useCallback, useEffect, useState } from "react";
+import { CheckCircle2, Play, Plus, ShieldCheck, Workflow, XCircle } from "lucide-react";
+import {
+  EmptyState,
+  ErrorBanner,
+  PageHeader,
+  StatusBadge,
+  SurfaceCard,
+} from "@/components/ui/LuxuryPrimitives";
 
 interface WorkflowItem {
   id: string;
-  workspaceType: string;
   name: string;
+  workspaceType: string;
   triggerType: string;
-  steps: Array<{ action: string; detail?: string }>;
   requiresApproval: number;
+  steps: Array<{ action?: string; detail?: string }>;
+  lastRunAt: string | null;
+}
+
+interface StepResult {
+  stepIndex: number;
+  name: string;
+  type: string;
+  status: "completed" | "failed" | "skipped";
+  attempts: number;
+  durationMs: number;
+  output?: string;
+  error?: string;
 }
 
 interface WorkflowRunItem {
@@ -17,6 +36,8 @@ interface WorkflowRunItem {
   workflowId: string;
   status: string;
   logs: string[];
+  stepResults?: StepResult[];
+  errorMessage?: string | null;
   createdAt: string;
 }
 
@@ -24,194 +45,283 @@ export default function WorkflowsPage() {
   const [workflows, setWorkflows] = useState<WorkflowItem[]>([]);
   const [runs, setRuns] = useState<WorkflowRunItem[]>([]);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
   const [name, setName] = useState("");
-  const [stepAction, setStepAction] = useState("");
+  const [stepAction, setStepAction] = useState("create_task");
+  const [stepDetail, setStepDetail] = useState("");
   const [requiresApproval, setRequiresApproval] = useState(true);
-  const [saving, setSaving] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
+
+  const refresh = useCallback(async () => {
+    setLoading(true);
+    try {
+      const res = await fetch("/api/workflows", { cache: "no-store" });
+      if (!res.ok) throw new Error("Failed to load workflows.");
+      const data = await res.json();
+      setWorkflows(data.workflows ?? []);
+      setRuns(data.runs ?? []);
+      setError(null);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Failed to load workflows.");
+    } finally {
+      setLoading(false);
+    }
+  }, []);
 
   useEffect(() => {
     let active = true;
-    fetch("/api/workflows")
-      .then((res) => (res.ok ? res.json() : null))
-      .then((data) => {
-        if (active && data) {
+    (async () => {
+      try {
+        const res = await fetch("/api/workflows", { cache: "no-store" });
+        if (!res.ok) throw new Error("Failed to load workflows.");
+        const data = await res.json();
+        if (active) {
           setWorkflows(data.workflows ?? []);
           setRuns(data.runs ?? []);
+          setError(null);
         }
-      })
-      .finally(() => {
+      } catch (err) {
+        if (active) {
+          setError(err instanceof Error ? err.message : "Failed to load workflows.");
+        }
+      } finally {
         if (active) setLoading(false);
-      });
+      }
+    })();
     return () => {
       active = false;
     };
   }, []);
 
-  async function handleCreate(e: React.FormEvent) {
+  const handleCreate = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!name.trim() || !stepAction.trim() || saving) return;
-    setSaving(true);
+    if (!name.trim()) return;
+    setSubmitting(true);
     try {
       const res = await fetch("/api/workflows", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          workspaceType: "business",
           name: name.trim(),
+          workspaceType: "business",
           triggerType: "manual",
           requiresApproval,
-          steps: [{ action: stepAction.trim() }],
+          steps: [
+            {
+              action: stepAction,
+              detail: stepDetail.trim() || `${name.trim()} execution step`,
+            },
+          ],
         }),
       });
-      if (res.ok) {
-        const data = await res.json();
-        setWorkflows((prev) => [data.workflow, ...prev]);
-        setName("");
-        setStepAction("");
-      }
+      if (!res.ok) throw new Error("Failed to create workflow.");
+      setName("");
+      setStepDetail("");
+      await refresh();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Failed to create workflow.");
     } finally {
-      setSaving(false);
+      setSubmitting(false);
     }
-  }
+  };
 
-  async function handleRun(id: string) {
-    const res = await fetch(`/api/workflows/${id}/run`, { method: "POST" });
-    if (res.ok) {
-      const data = await res.json();
-      setRuns((prev) => [data.run, ...prev]);
+  const handleRun = async (id: string) => {
+    try {
+      const res = await fetch(`/api/workflows/${id}/run`, { method: "POST" });
+      if (!res.ok) throw new Error("Failed to trigger workflow.");
+      await refresh();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Failed to trigger workflow.");
     }
-  }
+  };
 
   return (
     <div className="space-y-6">
-      <div>
-        <span className="inline-flex items-center gap-1.5 text-xs font-medium text-[#434655]/70">
-          <Workflow className="h-3.5 w-3.5 text-[#0051DF]" /> Workflow Engine
-        </span>
-        <h1 className="text-2xl font-bold tracking-tight text-[#0B1C30] mt-0.5">
-          Automated Workflows
-        </h1>
-        <p className="text-sm text-[#434655]/75 mt-1">
-          Build controlled multi-step workflows with Action Guardian approval
-          checkpoints.
-        </p>
-      </div>
+      <PageHeader
+        eyebrow="Operations"
+        title="Workflow Studio"
+        description="Sequential step execution with per-step logs, retries, timeouts, and Action Guardian approval gates."
+      />
 
-      <form
-        onSubmit={handleCreate}
-        className="bg-white rounded-2xl p-5 border border-[#C3C6D7] space-y-3"
-      >
-        <h2 className="text-sm font-semibold text-[#0B1C30]">
-          Create New Workflow
-        </h2>
-        <div className="grid gap-2.5 sm:grid-cols-2">
-          <input
-            type="text"
-            required
-            value={name}
-            onChange={(e) => setName(e.target.value)}
-            placeholder="Workflow Name (e.g., Weekly Client Digest)"
-            className="rounded-xl border border-[#C3C6D7] bg-[#F2F3FF] px-3 py-2 text-sm outline-none focus:border-[#0051DF] focus:bg-white"
-          />
-          <input
-            type="text"
-            required
-            value={stepAction}
-            onChange={(e) => setStepAction(e.target.value)}
-            placeholder="Primary Step (e.g., Summarize open tasks)"
-            className="rounded-xl border border-[#C3C6D7] bg-[#F2F3FF] px-3 py-2 text-sm outline-none focus:border-[#0051DF] focus:bg-white"
-          />
-        </div>
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <label className="inline-flex items-center gap-2 text-xs text-[#434655]">
+      {error ? <ErrorBanner message={error} /> : null}
+
+      <SurfaceCard className="p-5">
+        <form onSubmit={handleCreate} className="space-y-3">
+          <div className="flex items-center gap-2 text-xs font-semibold text-[#0B1C30]">
+            <Plus className="h-4 w-4 text-[#0051DF]" />
+            <span>Create Executable Workflow</span>
+          </div>
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
             <input
-              type="checkbox"
-              checked={requiresApproval}
-              onChange={(e) => setRequiresApproval(e.target.checked)}
-              className="rounded border-[#C3C6D7]"
+              type="text"
+              required
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+              placeholder="Workflow name (e.g. Daily Standup Prep)"
+              className="rounded-lg border border-[#CBD5E1] bg-[#F8FAFD] px-3 py-2 text-xs text-[#0B1C30] outline-none focus:border-[#0051DF]"
             />
-            Require Action Guardian approval before execution
-          </label>
-          <button
-            type="submit"
-            disabled={saving}
-            className="inline-flex items-center gap-1.5 rounded-xl bg-[#0051DF] text-white px-4 py-2 text-xs font-semibold hover:bg-[#434655]"
-          >
-            <Plus className="h-3.5 w-3.5" />
-            <span>{saving ? "Creating..." : "Create Workflow"}</span>
-          </button>
-        </div>
-      </form>
+            <select
+              value={stepAction}
+              onChange={(e) => setStepAction(e.target.value)}
+              className="rounded-lg border border-[#CBD5E1] bg-[#F8FAFD] px-3 py-2 text-xs text-[#0B1C30] outline-none focus:border-[#0051DF]"
+            >
+              <option value="create_task">Step: Create Workspace Task</option>
+              <option value="generate_briefing">Step: Generate Workspace Briefing</option>
+              <option value="save_memory">Step: Save Workspace Memory</option>
+              <option value="audit_checkpoint">Step: Record Audit Checkpoint</option>
+            </select>
+            <input
+              type="text"
+              value={stepDetail}
+              onChange={(e) => setStepDetail(e.target.value)}
+              placeholder="Step detail / task title..."
+              className="rounded-lg border border-[#CBD5E1] bg-[#F8FAFD] px-3 py-2 text-xs text-[#0B1C30] outline-none focus:border-[#0051DF]"
+            />
+          </div>
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <label className="inline-flex items-center gap-2 text-xs text-[#475569] cursor-pointer">
+              <input
+                type="checkbox"
+                checked={requiresApproval}
+                onChange={(e) => setRequiresApproval(e.target.checked)}
+                className="accent-[#0051DF]"
+              />
+              <span>Require Action Guardian approval before execution</span>
+            </label>
+            <button
+              type="submit"
+              disabled={submitting}
+              className="inline-flex items-center gap-1.5 rounded-lg bg-[#0051DF] hover:bg-[#0044BD] text-white px-4 py-2 text-xs font-medium disabled:opacity-50 transition"
+            >
+              <Workflow className="h-3.5 w-3.5" />
+              <span>{submitting ? "Creating..." : "Create Workflow"}</span>
+            </button>
+          </div>
+        </form>
+      </SurfaceCard>
 
-      {loading ? (
-        <div className="bg-white rounded-2xl p-6 text-xs text-[#434655]/70 border border-[#C3C6D7]">
-          Loading workflows...
-        </div>
-      ) : (
-        <div className="grid gap-4 sm:grid-cols-2">
-          <div className="bg-white rounded-2xl p-5 border border-[#C3C6D7] space-y-3">
-            <h2 className="text-sm font-semibold text-[#0B1C30]">
-              Configured Workflows
-            </h2>
-            {workflows.length === 0 ? (
-              <p className="text-xs text-[#434655]/60">No workflows yet.</p>
-            ) : (
-              workflows.map((wf) => (
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
+        <SurfaceCard className="p-5 space-y-3">
+          <h2 className="text-sm font-semibold text-[#0B1C30]">
+            Configured Workflows
+          </h2>
+          {loading ? (
+            <div className="h-24 rounded-lg bg-[#F8FAFD] animate-pulse" />
+          ) : workflows.length === 0 ? (
+            <EmptyState
+              icon={<Workflow className="h-5 w-5" />}
+              title="No workflows configured"
+              description="Create a workflow above to run automated steps with Guardian oversight."
+            />
+          ) : (
+            <div className="space-y-2.5">
+              {workflows.map((wf) => (
                 <div
                   key={wf.id}
-                  className="rounded-xl border border-[#C3C6D7]/70 bg-[#F2F3FF] p-3.5 flex items-center justify-between gap-2"
+                  className="rounded-lg border border-[#E2E8F0] bg-[#F8FAFD] p-3.5 flex items-center justify-between gap-3"
                 >
                   <div className="min-w-0">
                     <p className="text-xs font-semibold text-[#0B1C30] truncate">
                       {wf.name}
                     </p>
-                    <p className="text-[11px] text-[#434655]/70 truncate">
-                      {wf.steps[0]?.action ?? "1 step"} •{" "}
-                      {wf.requiresApproval === 1 ? "Approval gated" : "Auto"}
+                    <p className="text-[11px] text-[#64748B] mt-0.5">
+                      {wf.workspaceType} · {wf.steps.length} step(s) ·{" "}
+                      {wf.requiresApproval === 1
+                        ? "Guardian gated"
+                        : "Direct execution"}
                     </p>
                   </div>
                   <button
                     type="button"
-                    onClick={() => handleRun(wf.id)}
-                    className="inline-flex items-center gap-1 rounded-lg bg-[#0051DF] text-white px-2.5 py-1.5 text-[11px] font-semibold shrink-0"
+                    onClick={() => void handleRun(wf.id)}
+                    className="inline-flex items-center gap-1 rounded-lg bg-[#0051DF] hover:bg-[#0044BD] text-white px-3 py-1.5 text-xs font-medium shrink-0 transition"
                   >
                     <Play className="h-3 w-3" />
                     <span>Run</span>
                   </button>
                 </div>
-              ))
-            )}
-          </div>
-
-          <div className="bg-white rounded-2xl p-5 border border-[#C3C6D7] space-y-3">
-            <div className="flex items-center gap-2">
-              <ShieldCheck className="h-4 w-4 text-[#0051DF]" />
-              <h2 className="text-sm font-semibold text-[#0B1C30]">
-                Execution History
-              </h2>
+              ))}
             </div>
-            {runs.length === 0 ? (
-              <p className="text-xs text-[#434655]/60">No runs recorded yet.</p>
-            ) : (
-              runs.map((run) => (
+          )}
+        </SurfaceCard>
+
+        <SurfaceCard className="p-5 space-y-3">
+          <div className="flex items-center gap-2">
+            <ShieldCheck className="h-4 w-4 text-[#C9A24B]" />
+            <h2 className="text-sm font-semibold text-[#0B1C30]">
+              Recent Execution Runs
+            </h2>
+          </div>
+          {runs.length === 0 ? (
+            <p className="text-xs text-[#64748B]">No workflow runs recorded yet.</p>
+          ) : (
+            <div className="space-y-3">
+              {runs.map((run) => (
                 <div
                   key={run.id}
-                  className="rounded-xl border border-[#C3C6D7]/60 p-3 text-xs space-y-1"
+                  className="rounded-lg border border-[#E2E8F0] bg-[#F8FAFD] p-3.5 space-y-2"
                 >
-                  <div className="flex items-center justify-between">
-                    <span className="font-mono text-[11px] text-[#434655]">
-                      {run.logs[0] ?? "Executed"}
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="font-mono text-[11px] font-semibold text-[#0B1C30]">
+                      Run {run.id.slice(0, 8)}
                     </span>
-                    <span className="rounded-full bg-[#EFF0FF] border border-[#C3C6D7] px-2 py-0.5 text-[10px] font-semibold text-[#0051DF]">
+                    <StatusBadge
+                      variant={
+                        run.status === "completed"
+                          ? "success"
+                          : run.status === "failed"
+                          ? "danger"
+                          : "gold"
+                      }
+                    >
                       {run.status}
-                    </span>
+                    </StatusBadge>
+                  </div>
+
+                  {run.errorMessage ? (
+                    <p className="text-[11px] text-[#B91C1C]">
+                      {run.errorMessage}
+                    </p>
+                  ) : null}
+
+                  {Array.isArray(run.stepResults) && run.stepResults.length > 0 ? (
+                    <div className="space-y-1 pt-1">
+                      {run.stepResults.map((sr) => (
+                        <div
+                          key={sr.stepIndex}
+                          className="flex items-center justify-between gap-2 text-[11px] bg-white border border-[#E2E8F0] rounded-md px-2.5 py-1.5"
+                        >
+                          <span className="flex items-center gap-1.5 min-w-0">
+                            {sr.status === "completed" ? (
+                              <CheckCircle2 className="h-3.5 w-3.5 text-[#047857] shrink-0" />
+                            ) : (
+                              <XCircle className="h-3.5 w-3.5 text-[#B91C1C] shrink-0" />
+                            )}
+                            <span className="truncate font-medium text-[#0B1C30]">
+                              {sr.name}
+                            </span>
+                          </span>
+                          <span className="font-mono text-[10px] text-[#64748B] shrink-0">
+                            {sr.attempts}x · {sr.durationMs}ms
+                          </span>
+                        </div>
+                      ))}
+                    </div>
+                  ) : null}
+
+                  <div className="space-y-0.5 text-[11px] text-[#475569]">
+                    {run.logs.slice(-3).map((line, i) => (
+                      <p key={i} className="truncate">
+                        • {line}
+                      </p>
+                    ))}
                   </div>
                 </div>
-              ))
-            )}
-          </div>
-        </div>
-      )}
+              ))}
+            </div>
+          )}
+        </SurfaceCard>
+      </div>
     </div>
   );
 }

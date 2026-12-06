@@ -15,7 +15,7 @@ import { db } from "@/db";
 import { knowledgeDocs } from "@/db/schema";
 import { generateEmbedding } from "@/lib/memory/embeddings";
 import { recordAuditLog } from "@/lib/audit";
-import { parseJsonBody } from "@/lib/validation";
+import { escapeIlikePattern, parseJsonBody } from "@/lib/validation";
 
 const createDocSchema = z.object({
   workspaceType: z.enum(["personal", "business"]).default("business"),
@@ -68,7 +68,7 @@ export async function GET(request: Request) {
       }
     }
 
-    const pattern = `%${q}%`;
+    const pattern = `%${escapeIlikePattern(q)}%`;
     baseConditions.push(
       or(ilike(knowledgeDocs.title, pattern), ilike(knowledgeDocs.content, pattern))!
     );

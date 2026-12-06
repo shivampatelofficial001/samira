@@ -5,6 +5,7 @@ import { memories } from "@/db/schema";
 import { recordAuditLog } from "@/lib/audit";
 import { resolveAIModel, type AIProviderName } from "@/lib/ai/provider";
 import { recordAIUsage } from "@/lib/ai/circuit-breaker";
+import { escapeIlikePattern } from "@/lib/validation";
 import { generateEmbedding } from "./embeddings";
 
 export type MemoryCategory =
@@ -22,6 +23,8 @@ export interface SaveMemoryInput {
   title: string;
   content: string;
   importance?: number;
+  isPinned?: boolean;
+  reviewStatus?: "approved" | "pending_review" | "rejected";
   sourceConversationId?: string;
 }
 
@@ -50,6 +53,8 @@ export async function saveMemory(input: SaveMemoryInput) {
       title: input.title.trim(),
       content: input.content.trim(),
       importance: Math.min(5, Math.max(1, input.importance ?? 3)),
+      isPinned: Boolean(input.isPinned),
+      reviewStatus: input.reviewStatus ?? "approved",
       sourceConversationId: input.sourceConversationId ?? null,
       embedding,
     })
@@ -60,6 +65,8 @@ export async function saveMemory(input: SaveMemoryInput) {
       title: memories.title,
       content: memories.content,
       importance: memories.importance,
+      isPinned: memories.isPinned,
+      reviewStatus: memories.reviewStatus,
       createdAt: memories.createdAt,
     });
 
@@ -103,16 +110,20 @@ export async function searchRelevantMemories(params: {
             and(
               eq(memories.userId, params.userId),
               eq(memories.workspaceType, params.workspaceType),
+              eq(memories.reviewStatus, "approved"),
               gte(memories.importance, 3),
               or(
-                ...keywords.flatMap((kw) => [
-                  ilike(memories.title, `%${kw}%`),
-                  ilike(memories.content, `%${kw}%`),
-                ])
+                ...keywords.flatMap((kw) => {
+                  const safeKw = escapeIlikePattern(kw);
+                  return [
+                    ilike(memories.title, `%${safeKw}%`),
+                    ilike(memories.content, `%${safeKw}%`),
+                  ];
+                })
               )
             )
           )
-          .orderBy(desc(memories.importance), desc(memories.updatedAt))
+          .orderBy(desc(memories.isPinned), desc(memories.importance), desc(memories.updatedAt))
           .limit(maxItems)
       : [];
 
@@ -138,17 +149,22 @@ export async function searchRelevantMemories(params: {
         and(
           eq(memories.userId, params.userId),
           eq(memories.workspaceType, params.workspaceType),
+          eq(memories.reviewStatus, "approved"),
           isNotNull(memories.embedding),
           gte(memories.importance, 3)
         )
       )
-      .orderBy(desc(similarity), desc(memories.importance))
+      .orderBy(desc(memories.isPinned), desc(similarity), desc(memories.importance))
       .limit(maxItems);
 
-    if (vectorRows.length > 0 || keywordMatches.length > 0) {
+    const filteredVectorRows = vectorRows.filter(
+      (row) => Number(row.similarity ?? 0) >= 0.52
+    );
+
+    if (filteredVectorRows.length > 0 || keywordMatches.length > 0) {
       const seen = new Set<string>();
       const merged = [];
-      for (const row of [...keywordMatches, ...vectorRows]) {
+      for (const row of [...keywordMatches, ...filteredVectorRows]) {
         if (!seen.has(row.id)) {
           seen.add(row.id);
           merged.push(row);
@@ -223,6 +239,8 @@ export async function extractAndSaveImportantMemory(params: {
         title: parsed.title,
         content: parsed.content,
         importance: Number(parsed.importance),
+        isPinned: false,
+        reviewStatus: "pending_review",
         sourceConversationId: params.conversationId,
       });
     }

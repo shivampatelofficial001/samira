@@ -1,48 +1,20 @@
 # Changelog
 
-All notable changes to Samira will be documented in this file.
+All notable changes to SAMIRA are documented here.
 
-## [1.0.0] - 2026-12-04
-### Added
-- Added `/api/health` production health & Neon DB connectivity endpoint.
-- Completed Phase 11 security hygiene check, full TypeScript/ESLint/Webpack production build verification, and Vercel deployment readiness.
+## [2.0.0] - 2026-12-06
+### Security & Reliability
+- Implemented atomic `pending` -> `approved`/`rejected` claim in `src/lib/guardian/engine.ts` before executing tasks or workflows, eliminating approval race conditions.
+- Built real sequential Workflow Execution Engine (`src/lib/workflows/runner.ts`, `src/lib/workflows/engine.ts`) with per-step logs, `stepResults`, retries, timeouts, and safe failure states.
+- Wired Action Guardian `workflow_run` approvals to execute the real workflow engine.
+- Eliminated fail-open behavior in `checkDbRateLimit` (`src/lib/validation.ts`) and `isLoginThrottled` (`src/auth.ts`); added IP + email throttling in `/api/auth/register`.
+- Implemented concurrency-safe atomic token quota reservation in `src/lib/ai/circuit-breaker.ts` and `/api/chat`.
+- Minimized public `/api/health` output; detailed diagnostics require authentication.
+- Added rate limiting, audit logging, and sanitized error handling to `/api/voice/transcribe`, plus `ILIKE` wildcard escaping in memory and knowledge search.
+- Added idempotent SQL migration in `drizzle/0001_samira_v2_reliability.sql`.
 
-## [0.10.0] - 2026-12-04
-### Added
-- Built Proactive Intelligence engine (`src/lib/proactive/briefing.ts`), `GET /api/briefing`, and Daily Intelligence Briefing UI.
-
-## [0.9.0] - 2026-12-04
-### Added
-- Added `projects`, `knowledge_docs`, `/api/projects`, `/api/knowledge`, `/api/github/repo`, and Knowledge Center UI.
-
-## [0.8.0] - 2026-12-04
-### Added
-- Built modular Voice Engine (`gu-IN`/`hi-IN`/`en-IN`) and Whisper fallback.
-
-## [0.7.0] - 2026-12-04
-### Added
-- Added Tasks Board and Action Guardian Approval Center.
-
-## [0.6.0] - 2026-12-04
-### Added
-- Built 8-Agent Registry, Central Orchestrator, and `/dashboard/agents`.
-
-## [0.5.0] - 2026-12-04
-### Added
-- Enabled `pgvector`, semantic retrieval, and `/dashboard/memory` Inspector UI.
-
-## [0.4.0] - 2026-12-04
-### Added
-- Built multi-provider AI abstraction, token circuit breaker, and streaming `/api/chat`.
-
-## [0.3.0] - 2026-12-03
-### Added
-- Designed Apple/Linear-inspired light-first Command Center.
-
-## [0.2.0] - 2026-12-03
-### Added
-- Connected Neon PostgreSQL, Auth.js v5, and security audit logging.
-
-## [0.1.0] - 2026-12-03
-### Added
-- Initialized Next.js 16.5.0 + TypeScript + Tailwind CSS project.
+### Intelligence & UI
+- Added `isPinned` and `reviewStatus` controls to Memory Center (`/dashboard/memory` & `/api/memories/[id]`).
+- Added `.txt`/`.md`/`.json` document upload to Knowledge Center (`/dashboard/knowledge`).
+- Added Activity Center (`/dashboard/activity` & `/api/activity`).
+- Redesigned UI with Deep Navy (`#0B1C30`), Royal Blue (`#0051DF`), Champagne Gold (`#C9A24B`), Soft Lavender (`#F4EEFF`), and Clean Surface (`#F8FAFD`), collapsible desktop sidebar, and Android-optimized mobile navigation.

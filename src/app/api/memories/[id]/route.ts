@@ -22,6 +22,8 @@ const updateSchema = z.object({
     ])
     .optional(),
   importance: z.number().int().min(1).max(5).optional(),
+  isPinned: z.boolean().optional(),
+  reviewStatus: z.enum(["approved", "pending_review", "rejected"]).optional(),
 });
 
 export async function PATCH(
@@ -64,6 +66,8 @@ export async function PATCH(
       content: nextContent,
       category: parsed.data.category ?? existing.category,
       importance: parsed.data.importance ?? existing.importance,
+      isPinned: parsed.data.isPinned ?? existing.isPinned,
+      reviewStatus: parsed.data.reviewStatus ?? existing.reviewStatus,
       embedding: embedding ?? existing.embedding,
       updatedAt: new Date(),
     })
@@ -75,6 +79,8 @@ export async function PATCH(
       title: memories.title,
       content: memories.content,
       importance: memories.importance,
+      isPinned: memories.isPinned,
+      reviewStatus: memories.reviewStatus,
       updatedAt: memories.updatedAt,
     });
 

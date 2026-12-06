@@ -22,8 +22,9 @@ async function isLoginThrottled(email: string): Promise<boolean> {
         )
       );
     return Number(row?.count ?? 0) >= 5;
-  } catch {
-    return false;
+  } catch (err) {
+    console.error("[Auth] Login throttle check failed (fail-closed):", err);
+    return true;
   }
 }
 

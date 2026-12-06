@@ -7,6 +7,7 @@ import {
   uuid,
   jsonb,
   vector,
+  boolean,
 } from "drizzle-orm/pg-core";
 import type { AdapterAccountType } from "next-auth/adapters";
 
@@ -131,6 +132,7 @@ export const aiUsageLogs = pgTable("ai_usage_logs", {
   promptTokens: integer("prompt_tokens").notNull().default(0),
   completionTokens: integer("completion_tokens").notNull().default(0),
   totalTokens: integer("total_tokens").notNull().default(0),
+  status: text("status").notNull().default("completed"), // "reserved" | "completed" | "released"
   createdAt: timestamp("created_at", { mode: "date" }).defaultNow().notNull(),
 });
 
@@ -144,6 +146,8 @@ export const memories = pgTable("memories", {
   title: text("title").notNull(),
   content: text("content").notNull(),
   importance: integer("importance").notNull().default(3), // 1-5
+  isPinned: boolean("is_pinned").notNull().default(false),
+  reviewStatus: text("review_status").notNull().default("approved"), // "approved" | "pending_review" | "rejected"
   sourceConversationId: uuid("source_conversation_id").references(
     () => conversations.id,
     { onDelete: "set null" }
@@ -232,6 +236,22 @@ export const workflowRuns = pgTable("workflow_runs", {
   status: text("status").notNull().default("pending_approval"), // "pending_approval" | "running" | "completed" | "failed"
   attemptCount: integer("attempt_count").notNull().default(1),
   logs: jsonb("logs").$type<string[]>().notNull(),
+  stepResults: jsonb("step_results")
+    .$type<
+      Array<{
+        stepIndex: number;
+        name: string;
+        type: string;
+        status: "completed" | "failed" | "skipped";
+        attempts: number;
+        durationMs: number;
+        output?: string;
+        error?: string;
+      }>
+    >()
+    .notNull()
+    .default([]),
+  errorMessage: text("error_message"),
   createdAt: timestamp("created_at", { mode: "date" }).defaultNow().notNull(),
   completedAt: timestamp("completed_at", { mode: "date" }),
 });

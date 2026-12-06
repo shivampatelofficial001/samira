@@ -1,13 +1,19 @@
 import Image from "next/image";
 
-export function SamiraLogo({ className = "h-9 w-auto" }: { className?: string }) {
+export function SamiraLogo({
+  compact = false,
+  className = "h-8 w-auto",
+}: {
+  compact?: boolean;
+  className?: string;
+}) {
   return (
-    <div className="inline-flex items-center shrink-0">
+    <div className="inline-flex items-center gap-2 shrink-0">
       <Image
-        src="/samira-logo.png"
+        src={compact ? "/samira-stars-icon.png" : "/samira-logo.png"}
         alt="SAMIRA by Alphabet Infosystems"
-        width={144}
-        height={36}
+        width={compact ? 32 : 128}
+        height={32}
         priority
         className={`${className} object-contain select-none`}
       />

@@ -4,6 +4,7 @@ import { auth } from "@/auth";
 import { db } from "@/db";
 import { workflowRuns, workflows } from "@/db/schema";
 import { proposeGuardedAction } from "@/lib/guardian/engine";
+import { executeWorkflowRun } from "@/lib/workflows/engine";
 import { isValidUuid } from "@/lib/validation";
 
 export async function POST(
@@ -30,27 +31,29 @@ export async function POST(
     return NextResponse.json({ error: "Workflow not found." }, { status: 404 });
   }
 
+  if (wf.enabled !== 1) {
+    return NextResponse.json(
+      { error: "Workflow is disabled." },
+      { status: 400 }
+    );
+  }
+
   const needsApproval = wf.requiresApproval === 1;
-  const runStatus = needsApproval ? "pending_approval" : "completed";
+  const initialStatus = needsApproval ? "pending_approval" : "queued";
 
   const [run] = await db
     .insert(workflowRuns)
     .values({
       workflowId: wf.id,
       userId: session.user.id,
-      status: runStatus,
+      status: initialStatus,
       attemptCount: 1,
       logs: needsApproval
         ? [`Workflow "${wf.name}" queued for Action Guardian approval.`]
-        : [`Workflow "${wf.name}" completed ${wf.steps.length} internal step(s).`],
-      completedAt: needsApproval ? null : new Date(),
+        : [`Workflow "${wf.name}" queued for sequential execution.`],
+      stepResults: [],
     })
     .returning();
-
-  await db
-    .update(workflows)
-    .set({ lastRunAt: new Date() })
-    .where(eq(workflows.id, wf.id));
 
   if (needsApproval) {
     await proposeGuardedAction({
@@ -60,7 +63,21 @@ export async function POST(
       title: `Execute workflow: ${wf.name}`,
       previewPayload: { workflowId: wf.id, runId: run.id, steps: wf.steps },
     });
+
+    return NextResponse.json({ run }, { status: 201 });
   }
 
-  return NextResponse.json({ run }, { status: 201 });
+  await executeWorkflowRun({
+    workflowId: wf.id,
+    runId: run.id,
+    userId: session.user.id,
+  });
+
+  const [updatedRun] = await db
+    .select()
+    .from(workflowRuns)
+    .where(eq(workflowRuns.id, run.id))
+    .limit(1);
+
+  return NextResponse.json({ run: updatedRun ?? run }, { status: 201 });
 }

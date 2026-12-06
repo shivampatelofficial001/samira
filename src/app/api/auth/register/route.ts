@@ -5,7 +5,11 @@ import { z } from "zod";
 import { db } from "@/db";
 import { users, workspaces } from "@/db/schema";
 import { recordAuditLog } from "@/lib/audit";
-import { checkDbRateLimit, parseJsonBody } from "@/lib/validation";
+import {
+  checkDbRateLimit,
+  extractClientIp,
+  parseJsonBody,
+} from "@/lib/validation";
 
 const registerSchema = z.object({
   name: z.string().trim().min(2).max(100),
@@ -22,22 +26,20 @@ function isEmailAllowedForSignup(email: string, existingUserCount: number): bool
   if (allowlist.length > 0) {
     return allowlist.includes(email);
   }
-  // If ALLOWED_EMAILS is unset, only allow initial bootstrap (0 users)
   return existingUserCount === 0;
 }
 
 export async function POST(request: Request) {
-  const ip =
-    request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ?? "unknown";
+  const ip = extractClientIp(request);
 
-  const allowedByRate = await checkDbRateLimit({
-    action: "AUTH_REGISTER_DENIED",
+  const allowedByIp = await checkDbRateLimit({
+    action: ["AUTH_REGISTER_DENIED", "AUTH_REGISTER"],
     ipAddress: ip,
     maxAttempts: 5,
     windowMinutes: 15,
   });
 
-  if (!allowedByRate) {
+  if (!allowedByIp) {
     return NextResponse.json(
       { error: "Too many registration attempts. Please try again later." },
       { status: 429 }
@@ -50,6 +52,20 @@ export async function POST(request: Request) {
   }
 
   const { name, email, password } = parsed.data;
+
+  const allowedByAccount = await checkDbRateLimit({
+    action: ["AUTH_REGISTER_DENIED", "AUTH_REGISTER"],
+    email,
+    maxAttempts: 3,
+    windowMinutes: 15,
+  });
+
+  if (!allowedByAccount) {
+    return NextResponse.json(
+      { error: "Too many registration attempts for this email. Please wait." },
+      { status: 429 }
+    );
+  }
 
   try {
     const [countRow] = await db

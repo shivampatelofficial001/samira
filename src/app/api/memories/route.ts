@@ -5,7 +5,7 @@ import { auth } from "@/auth";
 import { db } from "@/db";
 import { memories } from "@/db/schema";
 import { saveMemory } from "@/lib/memory/engine";
-import { parseJsonBody } from "@/lib/validation";
+import { escapeIlikePattern, parseJsonBody } from "@/lib/validation";
 
 const createMemorySchema = z.object({
   workspaceType: z.enum(["personal", "business"]).default("personal"),
@@ -22,6 +22,8 @@ const createMemorySchema = z.object({
   title: z.string().min(2).max(120),
   content: z.string().min(2).max(2000),
   importance: z.number().int().min(1).max(5).default(4),
+  isPinned: z.boolean().default(false),
+  reviewStatus: z.enum(["approved", "pending_review", "rejected"]).default("approved"),
 });
 
 export async function GET(request: Request) {
@@ -38,8 +40,12 @@ export async function GET(request: Request) {
   if (workspace === "personal" || workspace === "business") {
     conditions.push(eq(memories.workspaceType, workspace));
   }
+  const reviewFilter = searchParams.get("reviewStatus");
+  if (reviewFilter === "approved" || reviewFilter === "pending_review" || reviewFilter === "rejected") {
+    conditions.push(eq(memories.reviewStatus, reviewFilter));
+  }
   if (q) {
-    const pattern = `%${q}%`;
+    const pattern = `%${escapeIlikePattern(q)}%`;
     conditions.push(
       or(ilike(memories.title, pattern), ilike(memories.content, pattern))!
     );
@@ -53,12 +59,14 @@ export async function GET(request: Request) {
       title: memories.title,
       content: memories.content,
       importance: memories.importance,
+      isPinned: memories.isPinned,
+      reviewStatus: memories.reviewStatus,
       createdAt: memories.createdAt,
       updatedAt: memories.updatedAt,
     })
     .from(memories)
     .where(and(...conditions))
-    .orderBy(desc(memories.updatedAt))
+    .orderBy(desc(memories.isPinned), desc(memories.updatedAt))
     .limit(50);
 
   return NextResponse.json({ memories: rows });

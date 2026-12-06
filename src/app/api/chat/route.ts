@@ -15,7 +15,10 @@ import {
 import { resolveAIModel } from "@/lib/ai/provider";
 import {
   checkDailyTokenBudget,
+  finalizeTokenReservation,
   recordAIUsage,
+  releaseTokenReservation,
+  reserveDailyTokenBudget,
 } from "@/lib/ai/circuit-breaker";
 import { buildSamiraSystemPrompt } from "@/lib/ai/prompts";
 import {
@@ -97,8 +100,17 @@ export async function POST(request: Request) {
       );
     }
 
-    const budget = await checkDailyTokenBudget(userId);
-    if (!budget.allowed) {
+    const resolved = resolveAIModel(provider, brainPlan.tier);
+    const estimatedTokens = brainPlan.tier === "fast" ? 350 : 900;
+    const reservation = await reserveDailyTokenBudget({
+      userId,
+      provider: resolved.provider,
+      model: resolved.modelId,
+      estimatedTokens,
+    });
+
+    if (!reservation.allowed || !reservation.reservationId) {
+      const budget = await checkDailyTokenBudget(userId);
       return NextResponse.json(
         {
           error: `Daily token limit reached (${budget.usedToday}/${budget.limit}).`,
@@ -106,8 +118,7 @@ export async function POST(request: Request) {
         { status: 429 }
       );
     }
-
-    const resolved = resolveAIModel(provider, brainPlan.tier);
+    const reservationId = reservation.reservationId;
 
     let conversationId = parsed.data.conversationId;
 
@@ -317,7 +328,9 @@ export async function POST(request: Request) {
       liveProjectContext +
       liveApprovalContext;
 
-    const result = streamText({
+    let result;
+    try {
+      result = streamText({
       model: resolved.model,
       system,
       maxOutputTokens: brainPlan.tier === "fast" ? 512 : 1536,
@@ -350,10 +363,8 @@ export async function POST(request: Request) {
           const totalTokens =
             usage?.totalTokens ?? promptTokens + completionTokens;
 
-          await recordAIUsage({
-            userId,
-            provider: resolved.provider,
-            model: resolved.modelId,
+          await finalizeTokenReservation({
+            reservationId,
             promptTokens,
             completionTokens,
             totalTokens,
@@ -379,6 +390,11 @@ export async function POST(request: Request) {
         });
       },
     });
+
+    } catch (streamErr) {
+      await releaseTokenReservation(reservationId);
+      throw streamErr;
+    }
 
     return result.toTextStreamResponse({
       headers: {

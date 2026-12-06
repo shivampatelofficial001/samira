@@ -2,6 +2,7 @@ import { and, eq } from "drizzle-orm";
 import { db } from "@/db";
 import { actionApprovals, tasks, workflowRuns } from "@/db/schema";
 import { recordAuditLog } from "@/lib/audit";
+import { executeWorkflowRun } from "@/lib/workflows/engine";
 
 import { classifyActionRisk, type RiskLevel } from "./risk";
 export { classifyActionRisk, type RiskLevel };
@@ -43,94 +44,25 @@ export async function proposeGuardedAction(input: {
   return created;
 }
 
+/**
+ * Concurrency-safe Action Guardian decision handler.
+ * Atomically transitions approvalStatus from 'pending' -> 'approved'/'rejected'
+ * BEFORE executing any side effect, preventing race conditions & duplicate runs.
+ */
 export async function decideGuardedAction(input: {
   userId: string;
   approvalId: string;
   decision: "approved" | "rejected";
 }) {
-  const [existing] = await db
-    .select()
-    .from(actionApprovals)
-    .where(
-      and(
-        eq(actionApprovals.id, input.approvalId),
-        eq(actionApprovals.userId, input.userId)
-      )
-    )
-    .limit(1);
+  const initialExecutionStatus =
+    input.decision === "approved" ? "executing" : "cancelled";
 
-  if (!existing) {
-    return null;
-  }
-
-  // Idempotency guard: prevent re-approving or toggling an already decided action
-  if (existing.approvalStatus !== "pending") {
-    return existing;
-  }
-
-  let executionStatus = "cancelled";
-
-  if (input.decision === "approved") {
-    if (existing.actionType === "create_task") {
-      const taskTitle =
-        typeof existing.previewPayload?.title === "string"
-          ? existing.previewPayload.title
-          : existing.title;
-      await db.insert(tasks).values({
-        userId: input.userId,
-        workspaceType: existing.workspaceType,
-        title: taskTitle,
-        priority: "medium",
-        status: "pending",
-      });
-      executionStatus = "executed";
-    } else if (existing.actionType === "workflow_run") {
-      const runId = existing.previewPayload?.runId;
-      if (typeof runId === "string") {
-        await db
-          .update(workflowRuns)
-          .set({
-            status: "completed",
-            logs: [
-              `Approved via Action Guardian (${existing.id}) and completed.`,
-            ],
-            completedAt: new Date(),
-          })
-          .where(
-            and(
-              eq(workflowRuns.id, runId),
-              eq(workflowRuns.userId, input.userId)
-            )
-          );
-      }
-      executionStatus = "executed";
-    } else {
-      executionStatus = "approved_awaiting_connector";
-    }
-  } else if (existing.actionType === "workflow_run") {
-    const runId = existing.previewPayload?.runId;
-    if (typeof runId === "string") {
-      await db
-        .update(workflowRuns)
-        .set({
-          status: "failed",
-          logs: [`Rejected in Action Guardian (${existing.id}).`],
-          completedAt: new Date(),
-        })
-        .where(
-          and(
-            eq(workflowRuns.id, runId),
-            eq(workflowRuns.userId, input.userId)
-          )
-        );
-    }
-  }
-
-  const [updated] = await db
+  // 1. Atomic claim FIRST
+  const [claimed] = await db
     .update(actionApprovals)
     .set({
       approvalStatus: input.decision,
-      executionStatus,
+      executionStatus: initialExecutionStatus,
       decidedAt: new Date(),
     })
     .where(
@@ -142,21 +74,106 @@ export async function decideGuardedAction(input: {
     )
     .returning();
 
+  if (!claimed) {
+    // Either approval doesn't exist or another concurrent request already claimed it
+    const [existing] = await db
+      .select()
+      .from(actionApprovals)
+      .where(
+        and(
+          eq(actionApprovals.id, input.approvalId),
+          eq(actionApprovals.userId, input.userId)
+        )
+      )
+      .limit(1);
+
+    return existing ?? null;
+  }
+
+  let finalExecutionStatus = initialExecutionStatus;
+
+  if (input.decision === "rejected") {
+    if (claimed.actionType === "workflow_run") {
+      const runId = claimed.previewPayload?.runId;
+      if (typeof runId === "string") {
+        await db
+          .update(workflowRuns)
+          .set({
+            status: "failed",
+            logs: [`Rejected in Action Guardian (${claimed.id}).`],
+            errorMessage: "Rejected in Action Guardian.",
+            completedAt: new Date(),
+          })
+          .where(
+            and(
+              eq(workflowRuns.id, runId),
+              eq(workflowRuns.userId, input.userId)
+            )
+          );
+      }
+    }
+  } else {
+    // Claimed as approved — now safely execute
+    try {
+      if (claimed.actionType === "create_task") {
+        const taskTitle =
+          typeof claimed.previewPayload?.title === "string"
+            ? claimed.previewPayload.title
+            : claimed.title;
+        await db.insert(tasks).values({
+          userId: input.userId,
+          workspaceType: claimed.workspaceType,
+          title: taskTitle,
+          priority: "medium",
+          status: "pending",
+        });
+        finalExecutionStatus = "executed";
+      } else if (claimed.actionType === "workflow_run") {
+        const workflowId = claimed.previewPayload?.workflowId;
+        const runId = claimed.previewPayload?.runId;
+        if (typeof workflowId === "string" && typeof runId === "string") {
+          const report = await executeWorkflowRun({
+            workflowId,
+            runId,
+            userId: input.userId,
+          });
+          finalExecutionStatus =
+            report.status === "completed" ? "executed" : "failed";
+        } else {
+          finalExecutionStatus = "failed";
+        }
+      } else {
+        finalExecutionStatus = "approved_awaiting_connector";
+      }
+    } catch (error) {
+      console.error("[Guardian] Execution failed:", error);
+      finalExecutionStatus = "failed";
+    }
+
+    await db
+      .update(actionApprovals)
+      .set({ executionStatus: finalExecutionStatus })
+      .where(eq(actionApprovals.id, claimed.id));
+  }
+
   await recordAuditLog({
     userId: input.userId,
-    workspaceType: existing.workspaceType as "personal" | "business",
+    workspaceType: claimed.workspaceType as "personal" | "business",
     action:
       input.decision === "approved"
         ? "GUARDIAN_ACTION_APPROVED"
         : "GUARDIAN_ACTION_REJECTED",
-    resource: `approval:${existing.id}`,
+    resource: `approval:${claimed.id}`,
     status: input.decision === "approved" ? "success" : "denied",
     metadata: {
-      actionType: existing.actionType,
-      riskLevel: existing.riskLevel,
-      executionStatus,
+      actionType: claimed.actionType,
+      riskLevel: claimed.riskLevel,
+      executionStatus: finalExecutionStatus,
     },
   });
 
-  return updated ?? existing;
+  return {
+    ...claimed,
+    executionStatus: finalExecutionStatus,
+  };
 }

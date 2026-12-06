@@ -1,7 +1,14 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { BookOpen, Plus, Search, Trash2, X } from "lucide-react";
+import { useCallback, useEffect, useState } from "react";
+import { BookOpen, Plus, Search, Trash2, Upload } from "lucide-react";
+import {
+  EmptyState,
+  ErrorBanner,
+  PageHeader,
+  StatusBadge,
+  SurfaceCard,
+} from "@/components/ui/LuxuryPrimitives";
 
 interface KnowledgeDoc {
   id: string;
@@ -9,108 +16,227 @@ interface KnowledgeDoc {
   category: string;
   title: string;
   content: string;
+  updatedAt: string;
 }
 
 export default function KnowledgeCenterPage() {
   const [docs, setDocs] = useState<KnowledgeDoc[]>([]);
-  const [query, setQuery] = useState("");
-  const [workspaceFilter, setWorkspaceFilter] = useState<
-    "all" | "business" | "personal"
-  >("all");
+  const [workspace, setWorkspace] = useState<"all" | "personal" | "business">("all");
+  const [search, setSearch] = useState("");
   const [loading, setLoading] = useState(true);
-  const [reloadKey, setReloadKey] = useState(0);
+  const [error, setError] = useState<string | null>(null);
 
-  const [showForm, setShowForm] = useState(false);
-  const [title, setTitle] = useState("");
-  const [content, setContent] = useState("");
-  const [workspaceType, setWorkspaceType] = useState<"business" | "personal">(
-    "business"
-  );
-  const [category, setCategory] = useState("technical");
+  const [showCreate, setShowCreate] = useState(false);
+  const [newWorkspace, setNewWorkspace] = useState<"personal" | "business">("business");
+  const [newCategory, setNewCategory] = useState("technical");
+  const [newTitle, setNewTitle] = useState("");
+  const [newContent, setNewContent] = useState("");
   const [saving, setSaving] = useState(false);
+
+  const fetchDocs = useCallback(async () => {
+    setLoading(true);
+    try {
+      const params = new URLSearchParams();
+      if (workspace !== "all") params.set("workspace", workspace);
+      if (search.trim()) params.set("q", search.trim());
+      const res = await fetch(`/api/knowledge?${params.toString()}`, {
+        cache: "no-store",
+      });
+      if (!res.ok) throw new Error("Failed to load knowledge documents.");
+      const data = await res.json();
+      setDocs(data.docs ?? []);
+      setError(null);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Failed to load documents.");
+    } finally {
+      setLoading(false);
+    }
+  }, [workspace, search]);
 
   useEffect(() => {
     let active = true;
-    const params = new URLSearchParams();
-    if (workspaceFilter !== "all") params.set("workspace", workspaceFilter);
-    if (query.trim()) params.set("q", query.trim());
-
-    fetch(`/api/knowledge?${params.toString()}`)
-      .then((res) => (res.ok ? res.json() : null))
-      .then((data) => {
-        if (active && data?.docs) {
-          setDocs(data.docs);
+    (async () => {
+      try {
+        const params = new URLSearchParams();
+        if (workspace !== "all") params.set("workspace", workspace);
+        if (search.trim()) params.set("q", search.trim());
+        const res = await fetch(`/api/knowledge?${params.toString()}`, {
+          cache: "no-store",
+        });
+        if (!res.ok) throw new Error("Failed to load knowledge documents.");
+        const data = await res.json();
+        if (active) {
+          setDocs(data.docs ?? []);
+          setError(null);
         }
-      })
-      .finally(() => {
+      } catch (err) {
+        if (active) {
+          setError(err instanceof Error ? err.message : "Failed to load documents.");
+        }
+      } finally {
         if (active) setLoading(false);
-      });
-
+      }
+    })();
     return () => {
       active = false;
     };
-  }, [workspaceFilter, query, reloadKey]);
+  }, [workspace, search]);
 
-  async function handleAdd(e: React.FormEvent) {
+  const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    if (file.size > 100 * 1024) {
+      setError("Uploaded text/markdown document must be under 100KB.");
+      return;
+    }
+    const text = await file.text();
+    setNewTitle(file.name.replace(/\.(md|txt|json)$/i, "").slice(0, 150));
+    setNewContent(text.slice(0, 9900));
+    setShowCreate(true);
+    e.target.value = "";
+  };
+
+  const handleCreate = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!title.trim() || !content.trim() || saving) return;
+    if (!newTitle.trim() || !newContent.trim()) return;
     setSaving(true);
     try {
       const res = await fetch("/api/knowledge", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ title, content, workspaceType, category }),
+        body: JSON.stringify({
+          workspaceType: newWorkspace,
+          category: newCategory,
+          title: newTitle.trim(),
+          content: newContent.trim(),
+        }),
       });
-      if (res.ok) {
-        setTitle("");
-        setContent("");
-        setShowForm(false);
-        setReloadKey((k) => k + 1);
-      }
+      if (!res.ok) throw new Error("Failed to save knowledge document.");
+      setNewTitle("");
+      setNewContent("");
+      setShowCreate(false);
+      await fetchDocs();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Failed to save document.");
     } finally {
       setSaving(false);
     }
-  }
+  };
 
-  async function handleDelete(id: string) {
-    const res = await fetch(`/api/knowledge/${id}`, { method: "DELETE" });
-    if (res.ok) {
-      setDocs((prev) => prev.filter((d) => d.id !== id));
+  const handleDelete = async (id: string) => {
+    try {
+      const res = await fetch(`/api/knowledge/${id}`, { method: "DELETE" });
+      if (!res.ok) throw new Error("Failed to delete document.");
+      await fetchDocs();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Failed to delete document.");
     }
-  }
+  };
 
   return (
-    <div className="space-y-5">
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-        <div>
-          <span className="inline-flex items-center gap-1.5 text-xs font-medium text-neutral-500">
-            <BookOpen className="h-3.5 w-3.5" /> Knowledge Center
-          </span>
-          <h1 className="text-2xl font-semibold tracking-tight text-neutral-950 mt-0.5">
-            Documents &amp; Notes
-          </h1>
-        </div>
-        <button
-          type="button"
-          onClick={() => setShowForm(true)}
-          className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-[#0051DF] hover:bg-[#0044BD] shadow-[0_6px_18px_rgba(0,81,223,0.22)] text-white px-3.5 py-2 text-xs font-medium"
-        >
-          <Plus className="h-3.5 w-3.5" />
-          <span>Add Document</span>
-        </button>
-      </div>
+    <div className="space-y-6">
+      <PageHeader
+        eyebrow="Knowledge Intelligence"
+        title="Knowledge Center"
+        description="Store and semantically search workspace technical notes, specs, and uploaded Markdown/text documents."
+        actions={
+          <div className="flex items-center gap-2">
+            <label className="inline-flex items-center gap-1.5 rounded-lg border border-[#E2E8F0] bg-white hover:border-[#0051DF]/50 px-3 py-2 text-xs font-medium text-[#0B1C30] cursor-pointer transition">
+              <Upload className="h-3.5 w-3.5 text-[#0051DF]" />
+              <span>Upload .md/.txt</span>
+              <input
+                type="file"
+                accept=".txt,.md,.json,text/plain,text/markdown"
+                onChange={handleFileUpload}
+                className="hidden"
+              />
+            </label>
+            <button
+              type="button"
+              onClick={() => setShowCreate((prev) => !prev)}
+              className="inline-flex items-center gap-1.5 rounded-lg bg-[#0051DF] hover:bg-[#0044BD] text-white px-3.5 py-2 text-xs font-medium transition"
+            >
+              <Plus className="h-3.5 w-3.5" />
+              <span>New Note</span>
+            </button>
+          </div>
+        }
+      />
 
-      <div className="flex flex-col sm:flex-row gap-3">
-        <div className="inline-flex rounded-xl bg-neutral-200/60 p-1 self-start">
+      {error ? <ErrorBanner message={error} /> : null}
+
+      {showCreate ? (
+        <SurfaceCard className="p-5">
+          <form onSubmit={handleCreate} className="space-y-3">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <select
+                value={newWorkspace}
+                onChange={(e) =>
+                  setNewWorkspace(e.target.value as "personal" | "business")
+                }
+                className="rounded-lg border border-[#CBD5E1] bg-[#F8FAFD] px-3 py-2 text-xs text-[#0B1C30]"
+              >
+                <option value="business">Business (Alphabet Infosystems)</option>
+                <option value="personal">Personal Workspace</option>
+              </select>
+              <select
+                value={newCategory}
+                onChange={(e) => setNewCategory(e.target.value)}
+                className="rounded-lg border border-[#CBD5E1] bg-[#F8FAFD] px-3 py-2 text-xs text-[#0B1C30]"
+              >
+                <option value="technical">Technical</option>
+                <option value="business">Business</option>
+                <option value="project_note">Project Note</option>
+                <option value="reference">Reference</option>
+              </select>
+            </div>
+            <input
+              type="text"
+              required
+              value={newTitle}
+              onChange={(e) => setNewTitle(e.target.value)}
+              placeholder="Document title..."
+              className="w-full rounded-lg border border-[#CBD5E1] bg-[#F8FAFD] px-3 py-2 text-sm text-[#0B1C30]"
+            />
+            <textarea
+              required
+              rows={5}
+              value={newContent}
+              onChange={(e) => setNewContent(e.target.value)}
+              placeholder="Paste or write technical documentation, architecture notes, or specs..."
+              className="w-full rounded-lg border border-[#CBD5E1] bg-[#F8FAFD] px-3 py-2 text-xs text-[#0B1C30] font-mono"
+            />
+            <div className="flex justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setShowCreate(false)}
+                className="rounded-lg border border-[#E2E8F0] px-3 py-1.5 text-xs text-[#475569]"
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                disabled={saving}
+                className="rounded-lg bg-[#0051DF] hover:bg-[#0044BD] text-white px-4 py-1.5 text-xs font-medium disabled:opacity-50"
+              >
+                {saving ? "Indexing..." : "Save & Embed"}
+              </button>
+            </div>
+          </form>
+        </SurfaceCard>
+      ) : null}
+
+      <div className="flex flex-col sm:flex-row gap-3 justify-between">
+        <div className="inline-flex rounded-lg border border-[#E2E8F0] bg-white p-1 self-start">
           {(["all", "business", "personal"] as const).map((ws) => (
             <button
               key={ws}
               type="button"
-              onClick={() => setWorkspaceFilter(ws)}
-              className={`rounded-lg px-3 py-1.5 text-xs font-medium capitalize transition ${
-                workspaceFilter === ws
-                  ? "bg-white text-neutral-950 shadow-sm"
-                  : "text-neutral-600"
+              onClick={() => setWorkspace(ws)}
+              className={`rounded-md px-3 py-1 text-xs font-medium capitalize transition ${
+                workspace === ws
+                  ? "bg-[#0B1C30] text-white"
+                  : "text-[#475569] hover:text-[#0B1C30]"
               }`}
             >
               {ws}
@@ -118,127 +244,54 @@ export default function KnowledgeCenterPage() {
           ))}
         </div>
 
-        <div className="flex-1 flex items-center gap-2 rounded-xl bg-white px-3 py-2 ring-1 ring-black/[0.06]">
-          <Search className="h-4 w-4 text-neutral-400 shrink-0" />
+        <div className="flex items-center gap-2 rounded-lg border border-[#E2E8F0] bg-white px-3 py-1.5 sm:w-72">
+          <Search className="h-3.5 w-3.5 text-[#0051DF]" />
           <input
             type="text"
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            placeholder="Semantic search notes, specs, business docs..."
-            className="w-full bg-transparent text-xs outline-none"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            placeholder="Semantic or keyword search..."
+            className="flex-1 bg-transparent text-xs text-[#0B1C30] outline-none"
           />
         </div>
       </div>
 
-      {showForm && (
-        <form
-          onSubmit={handleAdd}
-          className="bg-white rounded-2xl p-5 ring-1 ring-black/[0.08] space-y-3"
-        >
-          <div className="flex items-center justify-between">
-            <h2 className="text-sm font-semibold">Index New Document</h2>
-            <button
-              type="button"
-              onClick={() => setShowForm(false)}
-              className="text-neutral-400"
-            >
-              <X className="h-4 w-4" />
-            </button>
-          </div>
-          <div className="grid gap-2 sm:grid-cols-2">
-            <select
-              value={workspaceType}
-              onChange={(e) =>
-                setWorkspaceType(e.target.value as "business" | "personal")
-              }
-              className="rounded-lg border border-neutral-200 bg-neutral-50 px-3 py-2 text-xs"
-            >
-              <option value="business">Alphabet Infosystems</option>
-              <option value="personal">Personal</option>
-            </select>
-            <select
-              value={category}
-              onChange={(e) => setCategory(e.target.value)}
-              className="rounded-lg border border-neutral-200 bg-neutral-50 px-3 py-2 text-xs"
-            >
-              <option value="technical">Technical Doc</option>
-              <option value="business">Business Info</option>
-              <option value="project_note">Project Note</option>
-              <option value="reference">Reference</option>
-            </select>
-          </div>
-          <input
-            type="text"
-            required
-            value={title}
-            onChange={(e) => setTitle(e.target.value)}
-            placeholder="Document title"
-            className="w-full rounded-lg border border-neutral-200 px-3 py-2 text-sm outline-none"
-          />
-          <textarea
-            required
-            rows={4}
-            value={content}
-            onChange={(e) => setContent(e.target.value)}
-            placeholder="Paste technical spec, architecture note, or business reference..."
-            className="w-full rounded-lg border border-neutral-200 px-3 py-2 text-sm outline-none"
-          />
-          <div className="flex justify-end gap-2">
-            <button
-              type="submit"
-              disabled={saving}
-              className="rounded-lg bg-[#0051DF] hover:bg-[#0044BD] shadow-[0_6px_18px_rgba(0,81,223,0.22)] text-white px-4 py-2 text-xs font-medium"
-            >
-              {saving ? "Indexing..." : "Save & Index"}
-            </button>
-          </div>
-        </form>
-      )}
-
       {loading ? (
-        <div className="bg-white rounded-2xl p-6 text-xs text-neutral-500 ring-1 ring-black/[0.05]">
-          Loading documents...
-        </div>
+        <SurfaceCard className="p-6">
+          <div className="h-24 rounded-lg bg-[#F8FAFD] animate-pulse" />
+        </SurfaceCard>
       ) : docs.length === 0 ? (
-        <div className="bg-white rounded-2xl p-8 text-center ring-1 ring-black/[0.05]">
-          <BookOpen className="h-6 w-6 text-neutral-400 mx-auto" />
-          <p className="text-sm font-medium mt-3">No knowledge documents yet</p>
-          <p className="text-xs text-neutral-500 mt-1">
-            Store technical specs, project notes, and business documentation here.
-          </p>
-        </div>
+        <EmptyState
+          icon={<BookOpen className="h-5 w-5" />}
+          title="No knowledge documents yet"
+          description="Upload a .md/.txt file or add a note to power RAG retrieval inside SAMIRA Chat."
+        />
       ) : (
-        <div className="grid gap-3">
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           {docs.map((doc) => (
-            <div
-              key={doc.id}
-              className="bg-white rounded-2xl p-4 ring-1 ring-black/[0.05] flex items-start justify-between gap-3"
-            >
-              <div className="min-w-0">
+            <SurfaceCard key={doc.id} className="p-4 space-y-2">
+              <div className="flex items-start justify-between gap-2">
                 <div className="flex items-center gap-1.5">
-                  <span className="rounded-full bg-neutral-100 px-2 py-0.5 text-[10px] font-medium uppercase text-neutral-700">
+                  <StatusBadge
+                    variant={doc.workspaceType === "business" ? "blue" : "lavender"}
+                  >
                     {doc.workspaceType}
-                  </span>
-                  <span className="rounded-full bg-indigo-50 px-2 py-0.5 text-[10px] font-medium text-indigo-700">
-                    {doc.category}
-                  </span>
+                  </StatusBadge>
+                  <StatusBadge variant="neutral">{doc.category}</StatusBadge>
                 </div>
-                <h3 className="text-sm font-semibold text-neutral-950 mt-2">
-                  {doc.title}
-                </h3>
-                <p className="text-xs text-neutral-600 mt-1 whitespace-pre-wrap">
-                  {doc.content}
-                </p>
+                <button
+                  type="button"
+                  onClick={() => void handleDelete(doc.id)}
+                  className="text-[#94A3B8] hover:text-[#B91C1C] transition"
+                >
+                  <Trash2 className="h-3.5 w-3.5" />
+                </button>
               </div>
-              <button
-                type="button"
-                onClick={() => handleDelete(doc.id)}
-                aria-label="Delete document"
-                className="text-neutral-400 hover:text-red-600 p-1 shrink-0"
-              >
-                <Trash2 className="h-3.5 w-3.5" />
-              </button>
-            </div>
+              <h3 className="text-sm font-semibold text-[#0B1C30]">{doc.title}</h3>
+              <p className="text-xs text-[#475569] line-clamp-4 leading-relaxed whitespace-pre-wrap">
+                {doc.content}
+              </p>
+            </SurfaceCard>
           ))}
         </div>
       )}

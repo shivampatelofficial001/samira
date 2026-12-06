@@ -1,7 +1,23 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { Brain, Pencil, Plus, Search, Trash2, X } from "lucide-react";
+import { useCallback, useEffect, useState } from "react";
+import {
+  Brain,
+  Check,
+  Edit3,
+  Pin,
+  Plus,
+  Search,
+  Trash2,
+  X,
+} from "lucide-react";
+import {
+  EmptyState,
+  ErrorBanner,
+  PageHeader,
+  StatusBadge,
+  SurfaceCard,
+} from "@/components/ui/LuxuryPrimitives";
 
 interface MemoryItem {
   id: string;
@@ -10,328 +26,431 @@ interface MemoryItem {
   title: string;
   content: string;
   importance: number;
+  isPinned: boolean;
+  reviewStatus: "approved" | "pending_review" | "rejected";
   updatedAt: string;
 }
 
-export default function MemoryPage() {
-  const [memories, setMemories] = useState<MemoryItem[]>([]);
+export default function MemoryCenterPage() {
+  const [items, setItems] = useState<MemoryItem[]>([]);
+  const [workspace, setWorkspace] = useState<"all" | "personal" | "business">("all");
+  const [reviewFilter, setReviewFilter] = useState<"all" | "approved" | "pending_review" | "pinned">("all");
+  const [search, setSearch] = useState("");
   const [loading, setLoading] = useState(true);
-  const [filterWorkspace, setFilterWorkspace] = useState<
-    "all" | "personal" | "business"
-  >("all");
-  const [query, setQuery] = useState("");
-  const [reloadKey, setReloadKey] = useState(0);
-
-  const [showForm, setShowForm] = useState(false);
-  const [editingId, setEditingId] = useState<string | null>(null);
-  const [title, setTitle] = useState("");
-  const [content, setContent] = useState("");
-  const [workspaceType, setWorkspaceType] = useState<"personal" | "business">(
-    "personal"
-  );
-  const [category, setCategory] = useState("preference");
-  const [importance, setImportance] = useState(4);
-  const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  const [showCreate, setShowCreate] = useState(false);
+  const [newWorkspace, setNewWorkspace] = useState<"personal" | "business">("personal");
+  const [newCategory, setNewCategory] = useState("fact");
+  const [newTitle, setNewTitle] = useState("");
+  const [newContent, setNewContent] = useState("");
+  const [newImportance, setNewImportance] = useState(4);
+  const [saving, setSaving] = useState(false);
+
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [editTitle, setEditTitle] = useState("");
+  const [editContent, setEditContent] = useState("");
+
+  const fetchMemories = useCallback(async () => {
+    setLoading(true);
+    try {
+      const params = new URLSearchParams();
+      if (workspace !== "all") params.set("workspace", workspace);
+      if (search.trim()) params.set("q", search.trim());
+      if (reviewFilter === "approved" || reviewFilter === "pending_review") {
+        params.set("reviewStatus", reviewFilter);
+      }
+      const res = await fetch(`/api/memories?${params.toString()}`, {
+        cache: "no-store",
+      });
+      if (!res.ok) throw new Error("Failed to load memories.");
+      const data = (await res.json()) as { memories: MemoryItem[] };
+      setItems(data.memories ?? []);
+      setError(null);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Failed to load memories.");
+    } finally {
+      setLoading(false);
+    }
+  }, [workspace, search, reviewFilter]);
 
   useEffect(() => {
     let active = true;
-    const params = new URLSearchParams();
-    if (filterWorkspace !== "all") params.set("workspace", filterWorkspace);
-    if (query.trim()) params.set("q", query.trim());
-
-    fetch(`/api/memories?${params.toString()}`)
-      .then((res) => (res.ok ? res.json() : null))
-      .then((data) => {
-        if (active && data?.memories) {
-          setMemories(data.memories);
+    (async () => {
+      try {
+        const params = new URLSearchParams();
+        if (workspace !== "all") params.set("workspace", workspace);
+        if (search.trim()) params.set("q", search.trim());
+        if (reviewFilter === "approved" || reviewFilter === "pending_review") {
+          params.set("reviewStatus", reviewFilter);
         }
-      })
-      .catch(() => {
-        // Ignore transient fetch errors
-      })
-      .finally(() => {
+        const res = await fetch(`/api/memories?${params.toString()}`, {
+          cache: "no-store",
+        });
+        if (!res.ok) throw new Error("Failed to load memories.");
+        const data = (await res.json()) as { memories: MemoryItem[] };
+        if (active) {
+          setItems(data.memories ?? []);
+          setError(null);
+        }
+      } catch (err) {
+        if (active) {
+          setError(err instanceof Error ? err.message : "Failed to load memories.");
+        }
+      } finally {
         if (active) setLoading(false);
-      });
-
+      }
+    })();
     return () => {
       active = false;
     };
-  }, [filterWorkspace, query, reloadKey]);
+  }, [workspace, search, reviewFilter]);
 
-  function openNewForm() {
-    setEditingId(null);
-    setTitle("");
-    setContent("");
-    setWorkspaceType(
-      filterWorkspace === "business" ? "business" : "personal"
-    );
-    setCategory("preference");
-    setImportance(4);
-    setError(null);
-    setShowForm(true);
-  }
-
-  function openEditForm(item: MemoryItem) {
-    setEditingId(item.id);
-    setTitle(item.title);
-    setContent(item.content);
-    setWorkspaceType(item.workspaceType);
-    setCategory(item.category);
-    setImportance(item.importance);
-    setError(null);
-    setShowForm(true);
-  }
-
-  async function handleSave(e: React.FormEvent) {
+  const createMemory = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!newTitle.trim() || !newContent.trim()) return;
     setSaving(true);
-    setError(null);
-
     try {
-      const url = editingId ? `/api/memories/${editingId}` : "/api/memories";
-      const method = editingId ? "PATCH" : "POST";
-
-      const res = await fetch(url, {
-        method,
+      const res = await fetch("/api/memories", {
+        method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          title,
-          content,
-          workspaceType,
-          category,
-          importance,
+          workspaceType: newWorkspace,
+          category: newCategory,
+          title: newTitle.trim(),
+          content: newContent.trim(),
+          importance: newImportance,
+          reviewStatus: "approved",
         }),
       });
-
-      if (!res.ok) {
-        const data = await res.json().catch(() => ({}));
-        throw new Error(data?.error ?? "Failed to save memory.");
-      }
-
-      setShowForm(false);
-      setReloadKey((k) => k + 1);
+      if (!res.ok) throw new Error("Failed to save memory.");
+      setNewTitle("");
+      setNewContent("");
+      setShowCreate(false);
+      await fetchMemories();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to save.");
+      setError(err instanceof Error ? err.message : "Failed to save memory.");
     } finally {
       setSaving(false);
     }
-  }
+  };
 
-  async function handleDelete(id: string) {
-    const res = await fetch(`/api/memories/${id}`, { method: "DELETE" });
-    if (res.ok) {
-      setMemories((prev) => prev.filter((m) => m.id !== id));
+  const patchMemory = async (
+    id: string,
+    payload: Partial<Pick<MemoryItem, "title" | "content" | "isPinned" | "reviewStatus">>
+  ) => {
+    try {
+      const res = await fetch(`/api/memories/${id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+      if (!res.ok) throw new Error("Failed to update memory.");
+      setEditingId(null);
+      await fetchMemories();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Failed to update memory.");
     }
-  }
+  };
+
+  const deleteMemory = async (id: string) => {
+    try {
+      const res = await fetch(`/api/memories/${id}`, { method: "DELETE" });
+      if (!res.ok) throw new Error("Failed to delete memory.");
+      await fetchMemories();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Failed to delete memory.");
+    }
+  };
+
+  const visibleItems =
+    reviewFilter === "pinned" ? items.filter((m) => m.isPinned) : items;
 
   return (
-    <div className="space-y-5">
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-        <div>
-          <span className="inline-flex items-center gap-1.5 text-xs font-medium text-neutral-500">
-            <Brain className="h-3.5 w-3.5" /> Memory Engine (pgvector)
-          </span>
-          <h1 className="text-2xl font-semibold tracking-tight text-neutral-950 mt-0.5">
-            Samira Memory Inspector
-          </h1>
-        </div>
-        <button
-          type="button"
-          onClick={openNewForm}
-          className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-[#0051DF] hover:bg-[#0044BD] shadow-[0_6px_18px_rgba(0,81,223,0.22)] text-white px-3.5 py-2 text-xs font-medium shadow-sm hover:bg-[#0044BD] transition"
-        >
-          <Plus className="h-3.5 w-3.5" />
-          <span>Add Memory</span>
-        </button>
-      </div>
+    <div className="space-y-6">
+      <PageHeader
+        eyebrow="Memory Engine (pgvector)"
+        title="Memory Center"
+        description="Review, approve, pin, edit, or delete workspace-isolated memories used by SAMIRA."
+        actions={
+          <button
+            type="button"
+            onClick={() => setShowCreate((prev) => !prev)}
+            className="inline-flex items-center gap-1.5 rounded-lg bg-[#0051DF] hover:bg-[#0044BD] text-white px-3.5 py-2 text-xs font-medium transition"
+          >
+            <Plus className="h-3.5 w-3.5" />
+            <span>Add Memory</span>
+          </button>
+        }
+      />
 
-      {/* Filters & Search */}
-      <div className="flex flex-col sm:flex-row gap-3">
-        <div className="inline-flex rounded-xl bg-neutral-200/60 p-1 self-start">
-          {(["all", "personal", "business"] as const).map((ws) => (
-            <button
-              key={ws}
-              type="button"
-              onClick={() => setFilterWorkspace(ws)}
-              className={`rounded-lg px-3 py-1.5 text-xs font-medium capitalize transition ${
-                filterWorkspace === ws
-                  ? "bg-white text-neutral-950 shadow-sm"
-                  : "text-neutral-600 hover:text-neutral-950"
-              }`}
-            >
-              {ws === "business" ? "Business" : ws}
-            </button>
-          ))}
-        </div>
+      {error ? <ErrorBanner message={error} /> : null}
 
-        <div className="flex-1 flex items-center gap-2 rounded-xl bg-white px-3 py-2 ring-1 ring-black/[0.06]">
-          <Search className="h-4 w-4 text-neutral-400 shrink-0" />
-          <input
-            type="text"
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            placeholder="Search stored memories..."
-            className="w-full bg-transparent text-xs outline-none placeholder:text-neutral-400"
-          />
-        </div>
-      </div>
-
-      {/* Add / Edit Modal Card */}
-      {showForm && (
-        <form
-          onSubmit={handleSave}
-          className="bg-white rounded-2xl p-5 ring-1 ring-black/[0.08] shadow-sm space-y-4"
-        >
-          <div className="flex items-center justify-between">
-            <h2 className="text-sm font-semibold">
-              {editingId ? "Edit Memory" : "New Long-Term Memory"}
-            </h2>
-            <button
-              type="button"
-              onClick={() => setShowForm(false)}
-              className="text-neutral-400 hover:text-neutral-700"
-            >
-              <X className="h-4 w-4" />
-            </button>
-          </div>
-
-          <div className="grid gap-3 sm:grid-cols-3">
-            {!editingId && (
+      {showCreate ? (
+        <SurfaceCard className="p-5">
+          <form onSubmit={createMemory} className="space-y-3">
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
               <select
-                value={workspaceType}
+                value={newWorkspace}
                 onChange={(e) =>
-                  setWorkspaceType(e.target.value as "personal" | "business")
+                  setNewWorkspace(e.target.value as "personal" | "business")
                 }
-                className="rounded-lg border border-neutral-200 bg-neutral-50 px-3 py-2 text-xs outline-none"
+                className="rounded-lg border border-[#CBD5E1] bg-[#F8FAFD] px-3 py-2 text-xs text-[#0B1C30]"
               >
-                <option value="personal">Personal</option>
-                <option value="business">Alphabet Infosystems</option>
+                <option value="personal">Personal Workspace</option>
+                <option value="business">Business (Alphabet Infosystems)</option>
               </select>
-            )}
-            <select
-              value={category}
-              onChange={(e) => setCategory(e.target.value)}
-              className="rounded-lg border border-neutral-200 bg-neutral-50 px-3 py-2 text-xs outline-none"
-            >
-              <option value="preference">Preference</option>
-              <option value="decision">Decision</option>
-              <option value="project">Project</option>
-              <option value="business">Business</option>
-              <option value="relationship">Relationship</option>
-              <option value="fact">Fact</option>
-            </select>
-            <select
-              value={importance}
-              onChange={(e) => setImportance(Number(e.target.value))}
-              className="rounded-lg border border-neutral-200 bg-neutral-50 px-3 py-2 text-xs outline-none"
-            >
-              <option value={5}>Importance 5 (Critical)</option>
-              <option value={4}>Importance 4 (High)</option>
-              <option value={3}>Importance 3 (Normal)</option>
-            </select>
-          </div>
+              <select
+                value={newCategory}
+                onChange={(e) => setNewCategory(e.target.value)}
+                className="rounded-lg border border-[#CBD5E1] bg-[#F8FAFD] px-3 py-2 text-xs text-[#0B1C30]"
+              >
+                <option value="fact">Fact</option>
+                <option value="preference">Preference</option>
+                <option value="decision">Decision</option>
+                <option value="project">Project</option>
+                <option value="business">Business</option>
+                <option value="relationship">Relationship</option>
+              </select>
+              <select
+                value={newImportance}
+                onChange={(e) => setNewImportance(Number(e.target.value))}
+                className="rounded-lg border border-[#CBD5E1] bg-[#F8FAFD] px-3 py-2 text-xs text-[#0B1C30]"
+              >
+                <option value={5}>Importance 5 (Critical)</option>
+                <option value={4}>Importance 4 (High)</option>
+                <option value={3}>Importance 3 (Normal)</option>
+              </select>
+            </div>
+            <input
+              type="text"
+              required
+              value={newTitle}
+              onChange={(e) => setNewTitle(e.target.value)}
+              placeholder="Memory title..."
+              className="w-full rounded-lg border border-[#CBD5E1] bg-[#F8FAFD] px-3 py-2 text-sm text-[#0B1C30]"
+            />
+            <textarea
+              required
+              rows={3}
+              value={newContent}
+              onChange={(e) => setNewContent(e.target.value)}
+              placeholder="Concise factual detail to remember..."
+              className="w-full rounded-lg border border-[#CBD5E1] bg-[#F8FAFD] px-3 py-2 text-sm text-[#0B1C30]"
+            />
+            <div className="flex justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setShowCreate(false)}
+                className="rounded-lg border border-[#E2E8F0] px-3 py-1.5 text-xs font-medium text-[#475569]"
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                disabled={saving}
+                className="rounded-lg bg-[#0051DF] hover:bg-[#0044BD] text-white px-4 py-1.5 text-xs font-medium disabled:opacity-50"
+              >
+                {saving ? "Saving..." : "Save Memory"}
+              </button>
+            </div>
+          </form>
+        </SurfaceCard>
+      ) : null}
 
+      <div className="flex flex-col sm:flex-row gap-3 justify-between">
+        <div className="flex flex-wrap gap-2">
+          <div className="inline-flex rounded-lg border border-[#E2E8F0] bg-white p-1">
+            {(["all", "personal", "business"] as const).map((ws) => (
+              <button
+                key={ws}
+                type="button"
+                onClick={() => setWorkspace(ws)}
+                className={`rounded-md px-3 py-1 text-xs font-medium capitalize transition ${
+                  workspace === ws
+                    ? "bg-[#0B1C30] text-white"
+                    : "text-[#475569] hover:text-[#0B1C30]"
+                }`}
+              >
+                {ws}
+              </button>
+            ))}
+          </div>
+          <div className="inline-flex rounded-lg border border-[#E2E8F0] bg-white p-1">
+            {[
+              { id: "all", label: "All" },
+              { id: "approved", label: "Approved" },
+              { id: "pending_review", label: "Pending Review" },
+              { id: "pinned", label: "Pinned" },
+            ].map((rf) => (
+              <button
+                key={rf.id}
+                type="button"
+                onClick={() =>
+                  setReviewFilter(
+                    rf.id as "all" | "approved" | "pending_review" | "pinned"
+                  )
+                }
+                className={`rounded-md px-2.5 py-1 text-xs font-medium transition ${
+                  reviewFilter === rf.id
+                    ? "bg-[#0051DF] text-white"
+                    : "text-[#475569] hover:text-[#0B1C30]"
+                }`}
+              >
+                {rf.label}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        <div className="flex items-center gap-2 rounded-lg border border-[#E2E8F0] bg-white px-3 py-1.5 sm:w-64">
+          <Search className="h-3.5 w-3.5 text-[#64748B]" />
           <input
             type="text"
-            required
-            value={title}
-            onChange={(e) => setTitle(e.target.value)}
-            placeholder="Short title (e.g., Preferred communication language)"
-            className="w-full rounded-lg border border-neutral-200 px-3 py-2 text-sm outline-none focus:border-neutral-900"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            placeholder="Search memories..."
+            className="flex-1 bg-transparent text-xs text-[#0B1C30] outline-none"
           />
+        </div>
+      </div>
 
-          <textarea
-            required
-            rows={3}
-            value={content}
-            onChange={(e) => setContent(e.target.value)}
-            placeholder="Exact fact, preference, or decision..."
-            className="w-full rounded-lg border border-neutral-200 px-3 py-2 text-sm outline-none focus:border-neutral-900"
-          />
-
-          {error && <p className="text-xs text-red-600">{error}</p>}
-
-          <div className="flex justify-end gap-2">
-            <button
-              type="button"
-              onClick={() => setShowForm(false)}
-              className="rounded-lg border border-neutral-200 px-3.5 py-2 text-xs font-medium text-neutral-600"
-            >
-              Cancel
-            </button>
-            <button
-              type="submit"
-              disabled={saving}
-              className="rounded-lg bg-[#0051DF] hover:bg-[#0044BD] shadow-[0_6px_18px_rgba(0,81,223,0.22)] text-white px-4 py-2 text-xs font-medium disabled:opacity-50"
-            >
-              {saving ? "Saving..." : "Save Memory"}
-            </button>
-          </div>
-        </form>
-      )}
-
-      {/* Memories List */}
       {loading ? (
-        <div className="bg-white rounded-2xl p-6 text-xs text-neutral-500 ring-1 ring-black/[0.05]">
-          Loading memories...
-        </div>
-      ) : memories.length === 0 ? (
-        <div className="bg-white rounded-2xl p-8 text-center ring-1 ring-black/[0.05]">
-          <Brain className="h-6 w-6 text-neutral-400 mx-auto" />
-          <p className="text-sm font-medium text-neutral-800 mt-3">
-            No stored memories yet
-          </p>
-          <p className="text-xs text-neutral-500 mt-1 max-w-sm mx-auto">
-            Add a memory manually or share preferences and project details in
-            Samira Chat.
-          </p>
-        </div>
+        <SurfaceCard className="p-6">
+          <div className="h-24 rounded-lg bg-[#F8FAFD] animate-pulse" />
+        </SurfaceCard>
+      ) : visibleItems.length === 0 ? (
+        <EmptyState
+          icon={<Brain className="h-5 w-5" />}
+          title="No memories match this filter"
+          description="Add a memory manually or review memories extracted from SAMIRA Chat."
+        />
       ) : (
-        <div className="grid gap-3">
-          {memories.map((item) => (
-            <div
-              key={item.id}
-              className="bg-white rounded-2xl p-4 ring-1 ring-black/[0.05] shadow-[0_1px_2px_rgba(0,0,0,0.03)] flex items-start justify-between gap-3"
-            >
-              <div className="min-w-0">
+        <div className="space-y-3">
+          {visibleItems.map((m) => (
+            <SurfaceCard key={m.id} className="p-4 space-y-2.5">
+              <div className="flex items-start justify-between gap-3">
                 <div className="flex flex-wrap items-center gap-1.5">
-                  <span className="rounded-full bg-neutral-100 px-2 py-0.5 text-[10px] font-medium uppercase text-neutral-700">
-                    {item.workspaceType}
-                  </span>
-                  <span className="rounded-full bg-indigo-50 px-2 py-0.5 text-[10px] font-medium text-indigo-700">
-                    {item.category}
-                  </span>
-                  <span className="text-[10px] font-mono text-neutral-400">
-                    P{item.importance}
-                  </span>
+                  <StatusBadge
+                    variant={m.workspaceType === "business" ? "blue" : "lavender"}
+                  >
+                    {m.workspaceType}
+                  </StatusBadge>
+                  <StatusBadge variant="neutral">{m.category}</StatusBadge>
+                  <StatusBadge
+                    variant={
+                      m.reviewStatus === "approved"
+                        ? "success"
+                        : m.reviewStatus === "pending_review"
+                        ? "warning"
+                        : "danger"
+                    }
+                  >
+                    {m.reviewStatus === "pending_review"
+                      ? "Pending Review"
+                      : m.reviewStatus}
+                  </StatusBadge>
+                  {m.isPinned ? (
+                    <StatusBadge variant="gold">Pinned</StatusBadge>
+                  ) : null}
                 </div>
-                <h3 className="text-sm font-semibold text-neutral-950 mt-2">
-                  {item.title}
-                </h3>
-                <p className="text-xs text-neutral-600 mt-1 leading-relaxed">
-                  {item.content}
-                </p>
+
+                <div className="flex items-center gap-1 shrink-0">
+                  <button
+                    type="button"
+                    title={m.isPinned ? "Unpin" : "Pin"}
+                    onClick={() => void patchMemory(m.id, { isPinned: !m.isPinned })}
+                    className={`h-7 w-7 rounded-md border flex items-center justify-center transition ${
+                      m.isPinned
+                        ? "border-[#C9A24B] bg-[#FDF8EC] text-[#8A691E]"
+                        : "border-[#E2E8F0] text-[#64748B] hover:text-[#0B1C30]"
+                    }`}
+                  >
+                    <Pin className="h-3.5 w-3.5" />
+                  </button>
+
+                  {m.reviewStatus !== "approved" ? (
+                    <button
+                      type="button"
+                      title="Approve for retrieval"
+                      onClick={() =>
+                        void patchMemory(m.id, { reviewStatus: "approved" })
+                      }
+                      className="h-7 w-7 rounded-md border border-[#A7F3D0] bg-[#ECFDF5] text-[#047857] flex items-center justify-center"
+                    >
+                      <Check className="h-3.5 w-3.5" />
+                    </button>
+                  ) : null}
+
+                  <button
+                    type="button"
+                    title="Edit"
+                    onClick={() => {
+                      setEditingId(m.id);
+                      setEditTitle(m.title);
+                      setEditContent(m.content);
+                    }}
+                    className="h-7 w-7 rounded-md border border-[#E2E8F0] text-[#64748B] hover:text-[#0051DF] flex items-center justify-center"
+                  >
+                    <Edit3 className="h-3.5 w-3.5" />
+                  </button>
+
+                  <button
+                    type="button"
+                    title="Delete"
+                    onClick={() => void deleteMemory(m.id)}
+                    className="h-7 w-7 rounded-md border border-[#E2E8F0] text-[#64748B] hover:border-[#FECACA] hover:text-[#B91C1C] flex items-center justify-center"
+                  >
+                    <Trash2 className="h-3.5 w-3.5" />
+                  </button>
+                </div>
               </div>
-              <div className="flex items-center gap-1 shrink-0">
-                <button
-                  type="button"
-                  onClick={() => openEditForm(item)}
-                  aria-label="Edit memory"
-                  className="h-8 w-8 rounded-lg border border-neutral-200 flex items-center justify-center text-neutral-600 hover:text-neutral-950"
-                >
-                  <Pencil className="h-3.5 w-3.5" />
-                </button>
-                <button
-                  type="button"
-                  onClick={() => handleDelete(item.id)}
-                  aria-label="Delete memory"
-                  className="h-8 w-8 rounded-lg border border-neutral-200 flex items-center justify-center text-neutral-500 hover:text-red-600"
-                >
-                  <Trash2 className="h-3.5 w-3.5" />
-                </button>
-              </div>
-            </div>
+
+              {editingId === m.id ? (
+                <div className="space-y-2 pt-1">
+                  <input
+                    type="text"
+                    value={editTitle}
+                    onChange={(e) => setEditTitle(e.target.value)}
+                    className="w-full rounded-lg border border-[#CBD5E1] px-3 py-1.5 text-sm font-medium text-[#0B1C30]"
+                  />
+                  <textarea
+                    rows={2}
+                    value={editContent}
+                    onChange={(e) => setEditContent(e.target.value)}
+                    className="w-full rounded-lg border border-[#CBD5E1] px-3 py-1.5 text-xs text-[#0B1C30]"
+                  />
+                  <div className="flex justify-end gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setEditingId(null)}
+                      className="inline-flex items-center gap-1 rounded-md border border-[#E2E8F0] px-2.5 py-1 text-xs text-[#475569]"
+                    >
+                      <X className="h-3 w-3" /> Cancel
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        void patchMemory(m.id, {
+                          title: editTitle,
+                          content: editContent,
+                        })
+                      }
+                      className="inline-flex items-center gap-1 rounded-md bg-[#0051DF] text-white px-3 py-1 text-xs font-medium"
+                    >
+                      <Check className="h-3 w-3" /> Save
+                    </button>
+                  </div>
+                </div>
+              ) : (
+                <div>
+                  <h3 className="text-sm font-semibold text-[#0B1C30]">{m.title}</h3>
+                  <p className="text-xs text-[#475569] mt-1 leading-relaxed">
+                    {m.content}
+                  </p>
+                </div>
+              )}
+            </SurfaceCard>
           ))}
         </div>
       )}

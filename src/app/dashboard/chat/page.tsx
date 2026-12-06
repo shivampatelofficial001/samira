@@ -89,10 +89,14 @@ export default function ChatPage() {
 
   useEffect(() => {
     let active = true;
-    const q = new URLSearchParams(window.location.search).get("q");
-    if (q) {
+    const search = new URLSearchParams(window.location.search);
+    const q = search.get("q");
+    const ws = search.get("workspace");
+    if (q || ws === "personal" || ws === "business") {
       Promise.resolve().then(() => {
-        if (active) setInput(q);
+        if (!active) return;
+        if (ws === "personal" || ws === "business") setWorkspace(ws);
+        if (q) setInput(q);
       });
     }
     return () => {

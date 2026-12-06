@@ -3,6 +3,8 @@ import assert from "node:assert/strict";
 import { classifyActionRisk } from "../src/lib/guardian/risk.ts";
 import { parseVoiceCommand } from "../src/lib/voice/engine.ts";
 import { classifyPromptTier, planBrainExecution } from "../src/lib/brain/router.ts";
+import { executeWorkflowSteps } from "../src/lib/workflows/runner.ts";
+import { selectAgentForRequest } from "../src/lib/agents/selector.ts";
 
 test("classifyActionRisk enforces fail-closed high risk for unknown/external actions", () => {
   assert.equal(classifyActionRisk("financial_transfer"), "critical");
@@ -44,4 +46,78 @@ test("SAMIRA Brain routes coding and business strategy prompts to reasoning tier
   assert.equal(plan.tier, "reasoning");
   assert.equal(plan.contextNeeds.memory, true);
   assert.equal(plan.contextNeeds.projects, true);
+});
+
+test("Agent selector enforces strict Personal vs Business workspace isolation", () => {
+  const blockedPersonalInBiz = selectAgentForRequest({
+    prompt: "test",
+    workspaceType: "business",
+    requestedAgentId: "personal_assistant",
+  });
+  assert.equal(blockedPersonalInBiz.status, "blocked");
+
+  const blockedBizInPersonal = selectAgentForRequest({
+    prompt: "test",
+    workspaceType: "personal",
+    requestedAgentId: "business_intelligence",
+  });
+  assert.equal(blockedBizInPersonal.status, "blocked");
+});
+
+test("Workflow runner executes sequential steps, retries transient errors, and stops on failure", async () => {
+  let flakyAttempts = 0;
+  let thirdStepRan = false;
+
+  const successReport = await executeWorkflowSteps({
+    steps: [
+      { action: "create_task", detail: "Prepare sprint" },
+      { action: "audit_checkpoint", detail: "Verify logs" },
+    ],
+    handlers: {
+      create_task: async () => ({ output: "Task created" }),
+      audit_checkpoint: async () => {
+        flakyAttempts += 1;
+        if (flakyAttempts === 1) throw new Error("Transient DB hiccup");
+        return { output: "Audit logged" };
+      },
+    },
+    defaultMaxRetries: 1,
+  });
+
+  assert.equal(successReport.status, "completed");
+  assert.equal(successReport.stepResults.length, 2);
+  assert.equal(successReport.stepResults[1].attempts, 2);
+
+  const failReport = await executeWorkflowSteps({
+    steps: [
+      { action: "external_email", detail: "Send client email" },
+      { action: "create_task", detail: "Should not run" },
+    ],
+    handlers: {
+      create_task: async () => {
+        thirdStepRan = true;
+        return { output: "Should not run" };
+      },
+    },
+  });
+
+  assert.equal(failReport.status, "failed");
+  assert.equal(thirdStepRan, false);
+  assert.ok(failReport.errorMessage?.includes("No verified connector"));
+});
+
+test("Workflow runner enforces per-step timeout limits", async () => {
+  const report = await executeWorkflowSteps({
+    steps: [{ action: "create_task", timeoutMs: 100 }],
+    handlers: {
+      create_task: () =>
+        new Promise((resolve) =>
+          setTimeout(() => resolve({ output: "Late" }), 300)
+        ),
+    },
+    defaultMaxRetries: 0,
+  });
+
+  assert.equal(report.status, "failed");
+  assert.ok(report.errorMessage?.includes("timed out"));
 });

@@ -1,18 +1,15 @@
-# Samira - System Architecture
+# SAMIRA v2.0 Architecture
 
-## 1. Overview
-Samira is a modular Personal and Business AI Operating System built for Shivam Patel (Founder, Alphabet Infosystems). It supports Personal and Business workspaces with strict permission boundaries, multilingual support (Gujarati, Hindi, English), and approval-gated actions.
+## 1. Security & Access Control
+- **Auth.js v5 JWT Sessions** with fail-closed DB-backed login throttling (`src/auth.ts`) and IP + email rate limiting on `/api/auth/register` (`src/lib/validation.ts`).
+- **Workspace Isolation**: Strict `personal` vs `business` filtering across conversations, memories, knowledge docs, tasks, and agent permissions (`src/lib/agents/selector.ts`).
+- **Action Guardian (`src/lib/guardian/engine.ts`)**: Atomic `pending` -> `approved`/`rejected` claim (`executionStatus = "executing"`) before any side effect runs, preventing race conditions and duplicate execution.
 
-## 2. Technology Stack
-- **Frontend:** Next.js 16 (App Router), React 19, TypeScript, Tailwind CSS v4 (`@tailwindcss/postcss`)
-- **Backend:** Next.js Server-Side Route Handlers & Server Actions
-- **Database:** Neon PostgreSQL (`@neondatabase/serverless` + `pgvector`) & Drizzle ORM
-- **Authentication:** Auth.js v5 (`next-auth@beta`) with `@auth/drizzle-adapter` & `bcryptjs`
-- **AI Layer:** Provider-agnostic AI SDK abstraction [Planned: Phase 04]
-- **Deployment:** Vercel (Production), Android Termux (Development with `--webpack`)
+## 2. Sequential Workflow Execution Engine (`src/lib/workflows/`)
+- `runner.ts`: Pure sequential step executor with per-step timeouts, retries, structured `stepResults`, and explicit failure for unconfigured connectors.
+- `engine.ts`: Atomically claims `workflow_runs`, executes internal DB/briefing handlers, persists logs & step results, and integrates directly with Action Guardian approvals.
 
-## 3. Security Principles
-- No secret keys in `NEXT_PUBLIC_*` variables or frontend code.
-- Strict session & `userId` ownership checks on all database queries.
-- Action Guardian approval gate for external/high-risk mutations.
-- Full audit logging for sensitive actions.
+## 3. AI & Memory Architecture
+- **Atomic Quota Reservation (`src/lib/ai/circuit-breaker.ts`)**: Single-statement `INSERT ... SELECT ... WHERE` reservation prevents concurrent requests from exceeding `SAMIRA_DAILY_TOKEN_LIMIT`.
+- **Smart Brain Router (`src/lib/brain/router.ts`)**: Classifies prompts into `fast` vs `reasoning` tiers and selectively injects context.
+- **Controlled Memory (`src/lib/memory/engine.ts`)**: Workspace-isolated `pgvector` retrieval filtered by `reviewStatus = "approved"`, prioritized by `isPinned`, with user review, edit, approval, pinning, and deletion in `/dashboard/memory`.

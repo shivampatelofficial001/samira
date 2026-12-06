@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { and, eq, gte, sql } from "drizzle-orm";
+import { and, eq, gte, inArray, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db } from "@/db";
 import { auditLogs } from "@/db/schema";
@@ -13,6 +13,20 @@ export function isValidUuid(value: string): boolean {
 export function isSafeGithubRepo(repo: string): boolean {
   if (!repo || repo.includes("..")) return false;
   return /^[a-zA-Z0-9_.-]+\/[a-zA-Z0-9_.-]+$/.test(repo);
+}
+
+export function escapeIlikePattern(value: string): string {
+  return value.replace(/[\\%_]/g, (ch) => `\\${ch}`);
+}
+
+export function extractClientIp(request: Request): string {
+  const realIp = request.headers.get("x-real-ip")?.trim();
+  if (realIp) return realIp.slice(0, 64);
+  const forwarded = request.headers
+    .get("x-forwarded-for")
+    ?.split(",")[0]
+    ?.trim();
+  return (forwarded || "unknown").slice(0, 64);
 }
 
 export async function parseJsonBody<T>(
@@ -35,7 +49,10 @@ export async function parseJsonBody<T>(
   if (!parsed.success) {
     return {
       errorResponse: NextResponse.json(
-        { error: "Validation failed.", details: parsed.error.flatten().fieldErrors },
+        {
+          error: "Validation failed.",
+          details: parsed.error.flatten().fieldErrors,
+        },
         { status: 400 }
       ),
     };
@@ -44,28 +61,48 @@ export async function parseJsonBody<T>(
   return { data: parsed.data };
 }
 
+/**
+ * Fail-closed database-backed rate limiter.
+ * Supports IP-based, user-based, and metadata email-based throttling.
+ * If the database check fails, it denies the request rather than failing open.
+ */
 export async function checkDbRateLimit(params: {
-  action: string;
+  action: string | string[];
   ipAddress?: string;
+  userId?: string;
+  email?: string;
   maxAttempts: number;
   windowMinutes: number;
 }): Promise<boolean> {
   try {
     const since = new Date(Date.now() - params.windowMinutes * 60_000);
+    const actions = Array.isArray(params.action)
+      ? params.action
+      : [params.action];
+
     const conditions = [
-      eq(auditLogs.action, params.action),
+      inArray(auditLogs.action, actions),
       gte(auditLogs.createdAt, since),
     ];
+
     if (params.ipAddress) {
       conditions.push(eq(auditLogs.ipAddress, params.ipAddress));
     }
+    if (params.userId) {
+      conditions.push(eq(auditLogs.userId, params.userId));
+    }
+    if (params.email) {
+      conditions.push(sql`${auditLogs.metadata}->>'email' = ${params.email}`);
+    }
+
     const [row] = await db
       .select({ count: sql<number>`count(*)::int` })
       .from(auditLogs)
       .where(and(...conditions));
 
     return Number(row?.count ?? 0) < params.maxAttempts;
-  } catch {
-    return true;
+  } catch (error) {
+    console.error("[RateLimit] Fail-closed due to DB error:", error);
+    return false;
   }
 }
