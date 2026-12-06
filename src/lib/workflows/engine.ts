@@ -16,12 +16,15 @@ export async function executeWorkflowRun(params: {
   workflowId: string;
   runId: string;
   userId: string;
-}): Promise<WorkflowExecutionReport & { runStatus: "completed" | "failed" | "already_processed" }> {
+}): Promise<WorkflowExecutionReport & { runStatus: "completed" | "completed_with_warnings" | "failed" | "cancelled" | "already_processed" }> {
   // Atomically claim the workflow run before executing any step
+  const now = new Date();
   const [claimedRun] = await db
     .update(workflowRuns)
     .set({
       status: "running",
+      startedAt: now,
+      heartbeatAt: now,
     })
     .where(
       and(
@@ -111,7 +114,7 @@ export async function executeWorkflowRun(params: {
       return { output: `Saved workspace memory (${created.id})` };
     },
     generate_briefing: async () => {
-      const briefing = await generateDailyBriefing(params.userId);
+      const briefing = await generateDailyBriefing(params.userId, workspaceType);
       return {
         output: `Briefing generated (${briefing.summary.openTasksCount} open tasks, ${briefing.summary.pendingApprovalsCount} pending approvals)`,
       };
@@ -132,9 +135,28 @@ export async function executeWorkflowRun(params: {
     },
   };
 
+  const baseLogs = [...(claimedRun.logs ?? [])];
   const report = await executeWorkflowSteps({
     steps: (wf.steps ?? []) as WorkflowStepInput[],
     handlers,
+    shouldCancel: async () => {
+      const [latest] = await db
+        .select({ status: workflowRuns.status })
+        .from(workflowRuns)
+        .where(eq(workflowRuns.id, claimedRun.id))
+        .limit(1);
+      return latest?.status === "cancelled";
+    },
+    onStepProgress: async (stepResults, stepLogs) => {
+      await db
+        .update(workflowRuns)
+        .set({
+          stepResults,
+          logs: [...baseLogs, ...stepLogs],
+          heartbeatAt: new Date(),
+        })
+        .where(eq(workflowRuns.id, claimedRun.id));
+    },
   });
 
   const combinedLogs = [...(claimedRun.logs ?? []), ...report.logs];

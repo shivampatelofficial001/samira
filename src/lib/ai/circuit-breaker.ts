@@ -41,7 +41,7 @@ export async function checkDailyTokenBudget(userId: string): Promise<{
       and(
         eq(aiUsageLogs.userId, userId),
         gte(aiUsageLogs.createdAt, startOfDay),
-        inArray(aiUsageLogs.status, ["reserved", "completed"])
+        sql`(${aiUsageLogs.status} = 'completed' OR (${aiUsageLogs.status} = 'reserved' AND ${aiUsageLogs.createdAt} >= now() - interval '5 minutes'))`
       )
     );
 
@@ -76,6 +76,9 @@ export async function reserveDailyTokenBudget(input: {
   const estimated = Math.max(1, Math.min(limit, Math.floor(input.estimatedTokens)));
 
   const result = await db.execute(sql`
+    WITH lock AS (
+      SELECT pg_advisory_xact_lock(hashtext(${input.userId}))
+    )
     INSERT INTO ai_usage_logs (
       user_id,
       provider,
@@ -93,12 +96,16 @@ export async function reserveDailyTokenBudget(input: {
       0,
       ${estimated},
       'reserved'
+    FROM lock
     WHERE (
       SELECT coalesce(sum(total_tokens), 0)::int
       FROM ai_usage_logs
       WHERE user_id = ${input.userId}
         AND created_at >= ${startOfDay}
-        AND status IN ('reserved', 'completed')
+        AND (
+          status = 'completed'
+          OR (status = 'reserved' AND created_at >= now() - interval '5 minutes')
+        )
     ) + ${estimated} <= ${limit}
     RETURNING id
   `);

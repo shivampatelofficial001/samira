@@ -121,3 +121,17 @@ test("Workflow runner enforces per-step timeout limits", async () => {
   assert.equal(report.status, "failed");
   assert.ok(report.errorMessage?.includes("timed out"));
 });
+
+test("Workflow runner reports completed_with_warnings when continueOnError step fails", async () => {
+  const report = await executeWorkflowSteps({
+    steps: [
+      { action: "external_email", continueOnError: true },
+      { action: "create_task", detail: "Fallback task" },
+    ],
+    handlers: {
+      create_task: async () => ({ output: "Task created" }),
+    },
+  });
+  assert.equal(report.status, "completed_with_warnings");
+  assert.equal(report.stepResults.length, 2);
+});

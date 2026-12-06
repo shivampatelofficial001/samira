@@ -106,3 +106,36 @@ export async function checkDbRateLimit(params: {
     return false;
   }
 }
+
+export async function checkAtomicRateLimit(params: {
+  key: string;
+  maxAttempts: number;
+  windowSeconds: number;
+}): Promise<boolean> {
+  try {
+    const windowSecs = Math.max(1, Math.floor(params.windowSeconds));
+    const res = await db.execute(sql`
+      INSERT INTO rate_limits (key, window_start, count)
+      VALUES (${params.key}, now(), 1)
+      ON CONFLICT (key) DO UPDATE
+      SET
+        count = CASE
+          WHEN rate_limits.window_start < now() - make_interval(secs => ${windowSecs})
+            THEN 1
+          ELSE rate_limits.count + 1
+        END,
+        window_start = CASE
+          WHEN rate_limits.window_start < now() - make_interval(secs => ${windowSecs})
+            THEN now()
+          ELSE rate_limits.window_start
+        END
+      RETURNING count
+    `);
+    const rows = (res as { rows?: Array<{ count?: number }> }).rows ?? [];
+    const count = Number(rows[0]?.count ?? 1);
+    return count <= params.maxAttempts;
+  } catch (error) {
+    console.error("[AtomicRateLimit] Fail-closed due to DB error:", error);
+    return false;
+  }
+}

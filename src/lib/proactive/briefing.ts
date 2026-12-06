@@ -12,13 +12,22 @@ export interface ProactiveRecommendation {
   actionLabel: string;
 }
 
-export async function generateDailyBriefing(userId: string) {
+export async function generateDailyBriefing(
+  userId: string,
+  workspaceType?: "personal" | "business"
+) {
   const [openTasks, pendingApprovals, activeProjects, tokenBudget] =
     await Promise.all([
       db
         .select()
         .from(tasks)
-        .where(and(eq(tasks.userId, userId), ne(tasks.status, "completed")))
+        .where(
+          and(
+            eq(tasks.userId, userId),
+            ne(tasks.status, "completed"),
+            ...(workspaceType ? [eq(tasks.workspaceType, workspaceType)] : [])
+          )
+        )
         .orderBy(desc(tasks.createdAt))
         .limit(20),
       db
@@ -27,17 +36,20 @@ export async function generateDailyBriefing(userId: string) {
         .where(
           and(
             eq(actionApprovals.userId, userId),
-            eq(actionApprovals.approvalStatus, "pending")
+            eq(actionApprovals.approvalStatus, "pending"),
+            ...(workspaceType ? [eq(actionApprovals.workspaceType, workspaceType)] : [])
           )
         )
         .orderBy(desc(actionApprovals.createdAt))
         .limit(10),
-      db
-        .select()
-        .from(projects)
-        .where(and(eq(projects.userId, userId), ne(projects.status, "completed")))
-        .orderBy(desc(projects.updatedAt))
-        .limit(10),
+      workspaceType === "personal"
+        ? Promise.resolve([])
+        : db
+            .select()
+            .from(projects)
+            .where(and(eq(projects.userId, userId), ne(projects.status, "completed")))
+            .orderBy(desc(projects.updatedAt))
+            .limit(10),
       checkDailyTokenBudget(userId),
     ]);
 

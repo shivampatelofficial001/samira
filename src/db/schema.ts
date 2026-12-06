@@ -207,6 +207,7 @@ export const actionApprovals = pgTable("action_approvals", {
   executionStatus: text("execution_status").notNull().default("queued"), // "queued" | "executed" | "failed" | "rolled_back"
   rollbackData: jsonb("rollback_data").$type<Record<string, unknown>>(),
   decidedAt: timestamp("decided_at", { mode: "date" }),
+  executionStartedAt: timestamp("execution_started_at", { mode: "date" }),
   createdAt: timestamp("created_at", { mode: "date" }).defaultNow().notNull(),
 });
 
@@ -252,6 +253,9 @@ export const workflowRuns = pgTable("workflow_runs", {
     .notNull()
     .default([]),
   errorMessage: text("error_message"),
+  startedAt: timestamp("started_at", { mode: "date" }),
+  heartbeatAt: timestamp("heartbeat_at", { mode: "date" }),
+  cancelledAt: timestamp("cancelled_at", { mode: "date" }),
   createdAt: timestamp("created_at", { mode: "date" }).defaultNow().notNull(),
   completedAt: timestamp("completed_at", { mode: "date" }),
 });
@@ -283,4 +287,10 @@ export const knowledgeDocs = pgTable("knowledge_docs", {
   embedding: vector("embedding", { dimensions: 768 }),
   createdAt: timestamp("created_at", { mode: "date" }).defaultNow().notNull(),
   updatedAt: timestamp("updated_at", { mode: "date" }).defaultNow().notNull(),
+});
+
+export const rateLimits = pgTable("rate_limits", {
+  key: text("key").primaryKey(),
+  windowStart: timestamp("window_start", { mode: "date" }).defaultNow().notNull(),
+  count: integer("count").notNull().default(1),
 });

@@ -12,7 +12,7 @@ import {
   projects,
   tasks,
 } from "@/db/schema";
-import { resolveAIModel } from "@/lib/ai/provider";
+import { getAvailableProviders, resolveAIModel } from "@/lib/ai/provider";
 import {
   checkDailyTokenBudget,
   finalizeTokenReservation,
@@ -29,7 +29,7 @@ import { recordAgentExecution } from "@/lib/agents/orchestrator";
 import { planBrainExecution } from "@/lib/brain/router";
 import type { AgentId } from "@/lib/agents/registry";
 import { recordAuditLog } from "@/lib/audit";
-import { parseJsonBody } from "@/lib/validation";
+import { checkAtomicRateLimit, parseJsonBody } from "@/lib/validation";
 
 export const maxDuration = 60;
 
@@ -100,25 +100,18 @@ export async function POST(request: Request) {
       );
     }
 
-    const resolved = resolveAIModel(provider, brainPlan.tier);
-    const estimatedTokens = brainPlan.tier === "fast" ? 350 : 900;
-    const reservation = await reserveDailyTokenBudget({
-      userId,
-      provider: resolved.provider,
-      model: resolved.modelId,
-      estimatedTokens,
+    const rateOk = await checkAtomicRateLimit({
+      key: `chat:${userId}`,
+      maxAttempts: 30,
+      windowSeconds: 60,
     });
-
-    if (!reservation.allowed || !reservation.reservationId) {
-      const budget = await checkDailyTokenBudget(userId);
+    if (!rateOk) {
       return NextResponse.json(
-        {
-          error: `Daily token limit reached (${budget.usedToday}/${budget.limit}).`,
-        },
+        { error: "Chat rate limit reached. Please wait a moment." },
         { status: 429 }
       );
     }
-    const reservationId = reservation.reservationId;
+    const resolved = resolveAIModel(provider, brainPlan.tier);
 
     let conversationId = parsed.data.conversationId;
 
@@ -175,6 +168,25 @@ export async function POST(request: Request) {
         .set({ updatedAt: new Date() })
         .where(eq(conversations.id, conversationId));
     }
+
+    const estimatedTokens = brainPlan.tier === "fast" ? 350 : 900;
+    const reservation = await reserveDailyTokenBudget({
+      userId,
+      provider: resolved.provider,
+      model: resolved.modelId,
+      estimatedTokens,
+    });
+
+    if (!reservation.allowed || !reservation.reservationId) {
+      const budget = await checkDailyTokenBudget(userId);
+      return NextResponse.json(
+        {
+          error: `Daily token limit reached (${budget.usedToday}/${budget.limit}).`,
+        },
+        { status: 429 }
+      );
+    }
+    const reservationId = reservation.reservationId;
 
     await db.insert(messagesTable).values({
       conversationId,
@@ -256,6 +268,7 @@ export async function POST(request: Request) {
         .where(
           and(
             eq(actionApprovals.userId, userId),
+            eq(actionApprovals.workspaceType, workspace),
             eq(actionApprovals.approvalStatus, "pending")
           )
         )

@@ -21,7 +21,7 @@ export interface WorkflowStepResult {
 }
 
 export interface WorkflowExecutionReport {
-  status: "completed" | "failed";
+  status: "completed" | "completed_with_warnings" | "failed" | "cancelled";
   stepResults: WorkflowStepResult[];
   logs: string[];
   errorMessage: string | null;
@@ -29,7 +29,8 @@ export interface WorkflowExecutionReport {
 
 export type StepHandler = (
   step: WorkflowStepInput,
-  stepIndex: number
+  stepIndex: number,
+  signal: AbortSignal
 ) => Promise<{ output: string }>;
 
 function normalizeStepType(step: WorkflowStepInput): string {
@@ -45,20 +46,21 @@ function normalizeStepType(step: WorkflowStepInput): string {
   return raw;
 }
 
-async function withTimeout<T>(
-  promise: Promise<T>,
+async function runWithAbortTimeout<T>(
+  fn: (signal: AbortSignal) => Promise<T>,
   timeoutMs: number,
   label: string
 ): Promise<T> {
+  const controller = new AbortController();
   let timer: ReturnType<typeof setTimeout> | undefined;
   try {
     return await Promise.race([
-      promise,
+      fn(controller.signal),
       new Promise<never>((_, reject) => {
-        timer = setTimeout(
-          () => reject(new Error(`Step "${label}" timed out after ${timeoutMs}ms`)),
-          timeoutMs
-        );
+        timer = setTimeout(() => {
+          controller.abort();
+          reject(new Error(`Step "${label}" timed out after ${timeoutMs}ms`));
+        }, timeoutMs);
       }),
     ]);
   } finally {
@@ -71,9 +73,12 @@ export async function executeWorkflowSteps(params: {
   handlers: Record<string, StepHandler>;
   defaultTimeoutMs?: number;
   defaultMaxRetries?: number;
+  shouldCancel?: () => Promise<boolean>;
+  onStepProgress?: (stepResults: WorkflowStepResult[], logs: string[]) => Promise<void>;
 }): Promise<WorkflowExecutionReport> {
   const logs: string[] = [];
   const stepResults: WorkflowStepResult[] = [];
+  let hasWarnings = false;
   const defaultTimeout = Math.max(100, Math.min(30000, params.defaultTimeoutMs ?? 8000));
   const defaultRetries = Math.max(0, Math.min(3, params.defaultMaxRetries ?? 1));
 
@@ -87,6 +92,16 @@ export async function executeWorkflowSteps(params: {
   }
 
   for (let i = 0; i < params.steps.length; i++) {
+    if (params.shouldCancel && (await params.shouldCancel())) {
+      logs.push(`[Step ${i + 1}] Workflow cancelled before execution.`);
+      return {
+        status: "cancelled",
+        stepResults,
+        logs,
+        errorMessage: "Workflow run was cancelled.",
+      };
+    }
+
     const step = params.steps[i] ?? {};
     const stepType = normalizeStepType(step);
     const stepName =
@@ -116,6 +131,9 @@ export async function executeWorkflowSteps(params: {
         durationMs: 0,
         error: errorMsg,
       });
+      if (params.onStepProgress) {
+        await params.onStepProgress([...stepResults], [...logs]);
+      }
       if (!step.continueOnError) {
         return {
           status: "failed",
@@ -124,6 +142,7 @@ export async function executeWorkflowSteps(params: {
           errorMessage: errorMsg,
         };
       }
+      hasWarnings = true;
       continue;
     }
 
@@ -136,7 +155,11 @@ export async function executeWorkflowSteps(params: {
     for (let attempt = 1; attempt <= maxAttempts; attempt++) {
       attemptsUsed = attempt;
       try {
-        const res = await withTimeout(handler(step, i), timeoutMs, stepName);
+        const res = await runWithAbortTimeout(
+          (signal) => handler(step, i, signal),
+          timeoutMs,
+          stepName
+        );
         outputText = res.output;
         succeeded = true;
         break;
@@ -145,6 +168,9 @@ export async function executeWorkflowSteps(params: {
         logs.push(
           `[Step ${i + 1}] Attempt ${attempt}/${maxAttempts} failed (${stepName}): ${lastError}`
         );
+        if (attempt < maxAttempts) {
+          await new Promise((r) => setTimeout(r, 120 * Math.pow(2, attempt - 1)));
+        }
       }
     }
 
@@ -173,6 +199,9 @@ export async function executeWorkflowSteps(params: {
         durationMs,
         error: lastError,
       });
+      if (params.onStepProgress) {
+        await params.onStepProgress([...stepResults], [...logs]);
+      }
       if (!step.continueOnError) {
         return {
           status: "failed",
@@ -181,11 +210,16 @@ export async function executeWorkflowSteps(params: {
           errorMessage: `Step ${i + 1} (${stepName}) failed: ${lastError}`,
         };
       }
+      hasWarnings = true;
+    }
+
+    if (params.onStepProgress) {
+      await params.onStepProgress([...stepResults], [...logs]);
     }
   }
 
   return {
-    status: "completed",
+    status: hasWarnings ? "completed_with_warnings" : "completed",
     stepResults,
     logs,
     errorMessage: null,

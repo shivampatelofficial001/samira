@@ -64,6 +64,7 @@ export async function decideGuardedAction(input: {
       approvalStatus: input.decision,
       executionStatus: initialExecutionStatus,
       decidedAt: new Date(),
+      executionStartedAt: input.decision === "approved" ? new Date() : null,
     })
     .where(
       and(
