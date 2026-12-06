@@ -16,7 +16,6 @@ import { getAvailableProviders, resolveAIModel } from "@/lib/ai/provider";
 import {
   checkDailyTokenBudget,
   finalizeTokenReservation,
-  recordAIUsage,
   releaseTokenReservation,
   reserveDailyTokenBudget,
 } from "@/lib/ai/circuit-breaker";
@@ -341,10 +340,22 @@ export async function POST(request: Request) {
       liveProjectContext +
       liveApprovalContext;
 
+    let activeResolved = resolved;
     let result;
-    try {
-      result = streamText({
-      model: resolved.model,
+    const candidateProviders = [
+      resolved.provider,
+      ...getAvailableProviders().filter((p) => p !== resolved.provider),
+    ];
+    let lastStreamError: unknown = null;
+
+    for (const candidate of candidateProviders) {
+      try {
+        activeResolved =
+          candidate === resolved.provider
+            ? resolved
+            : resolveAIModel(candidate, brainPlan.tier);
+        result = streamText({
+      model: activeResolved.model,
       system,
       maxOutputTokens: brainPlan.tier === "fast" ? 512 : 1536,
       messages: messages.slice(-8).map((m, idx, arr) => ({
@@ -362,8 +373,8 @@ export async function POST(request: Request) {
               userId,
               role: "assistant",
               content: text,
-              provider: resolved.provider,
-              model: resolved.modelId,
+              provider: activeResolved.provider,
+              model: activeResolved.modelId,
             });
             await db
               .update(conversations)
@@ -398,26 +409,34 @@ export async function POST(request: Request) {
             workspaceType: workspace,
             userMessage: latestUserMessage.content,
             conversationId,
-            provider: resolved.provider,
+            provider: activeResolved.provider,
           });
         });
       },
     });
 
-    } catch (streamErr) {
+        lastStreamError = null;
+        break;
+      } catch (streamErr) {
+        lastStreamError = streamErr;
+        console.warn(`[ChatAPI] Provider ${candidate} failed, trying fallback:`, streamErr);
+      }
+    }
+
+    if (!result) {
       await releaseTokenReservation(reservationId);
-      throw streamErr;
+      throw lastStreamError ?? new Error("All configured AI providers failed.");
     }
 
     return result.toTextStreamResponse({
       headers: {
         "X-Samira-Conversation-Id": conversationId,
-        "X-Samira-Provider": resolved.provider,
-        "X-Samira-Model": resolved.modelId,
+        "X-Samira-Provider": activeResolved.provider,
+        "X-Samira-Model": activeResolved.modelId,
         "X-Samira-Brain-Tier": brainPlan.tier,
         "X-Samira-Agent-Id": plan.agent.id,
         "X-Samira-Agent-Name": plan.agent.name,
-        "X-Samira-Fallback": String(resolved.fallbackUsed),
+        "X-Samira-Fallback": String(activeResolved.fallbackUsed || activeResolved.provider !== resolved.provider),
       },
     });
   } catch (error) {

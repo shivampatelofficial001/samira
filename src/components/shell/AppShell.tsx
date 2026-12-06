@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
@@ -86,10 +86,20 @@ export function AppShell({
 }: AppShellProps) {
   const pathname = usePathname();
   const [moreOpen, setMoreOpen] = useState(false);
-  const [collapsed, setCollapsed] = useState<boolean>(() => {
-    if (typeof window === "undefined") return false;
-    return window.localStorage.getItem("samira_sidebar_collapsed") === "1";
-  });
+  const [collapsed, setCollapsed] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+    const saved = window.localStorage.getItem("samira_sidebar_collapsed") === "1";
+    if (saved) {
+      Promise.resolve().then(() => {
+        if (active) setCollapsed(true);
+      });
+    }
+    return () => {
+      active = false;
+    };
+  }, []);
 
   const toggleCollapsed = () => {
     setCollapsed((prev) => {
