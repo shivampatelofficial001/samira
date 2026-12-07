@@ -74,7 +74,7 @@ function getSalonGreeting(): string {
 }
 
 export default function ChatPage() {
-  const [language, setLanguage] = useState<LangCode>("gu");
+  const [language, setLanguage] = useState<LangCode>("en");
   const [workspace, setWorkspace] = useState<"personal" | "business">("personal");
   const [provider, setProvider] = useState<ProviderCode>("cloudflare");
   const [availableProviders, setAvailableProviders] = useState<ProviderCode[]>([]);
