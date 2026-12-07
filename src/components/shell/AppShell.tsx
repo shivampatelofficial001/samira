@@ -89,9 +89,9 @@ export function AppShell({
           {/* Floating Alabaster Logo Plinth */}
           <Link
             href="/dashboard"
-            className="inline-flex items-center px-3.5 py-2 rounded-2xl bg-white border border-[#E4E0EE] shadow-[0_2px_10px_-3px_rgba(11,28,48,0.06)] hover:border-[#C9A24B]/50 transition-colors"
+            className="inline-flex items-center px-4 py-1.5 rounded-2xl bg-white border border-[#E4E0EE] shadow-[0_2px_10px_-3px_rgba(11,28,48,0.06)] hover:border-[#C9A24B]/50 transition-colors"
           >
-            <SamiraLogo className="h-8 w-auto" />
+            <SamiraLogo className="h-11 md:h-12 w-auto" />
           </Link>
 
           {/* Segmented Pill Navigation */}
@@ -223,7 +223,7 @@ export function AppShell({
       {/* Mobile Compact Header (< md) */}
       <header className="md:hidden sticky top-0 z-30 px-4 py-2.5 bg-white/90 backdrop-blur-md border-b border-[#E4E0EE] flex items-center justify-between gap-2">
         <Link href="/dashboard" className="inline-flex items-center">
-          <SamiraLogo className="h-8 w-auto" />
+          <SamiraLogo className="h-10 w-auto" />
         </Link>
 
         <div className="flex items-center gap-2">
