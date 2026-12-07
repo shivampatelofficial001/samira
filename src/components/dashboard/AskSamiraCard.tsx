@@ -47,11 +47,6 @@ export function AskSamiraCard() {
             </p>
           </div>
         </div>
-
-        <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#FAF5E8] border border-[#C9A24B]/35 text-[#795902] text-xs font-medium">
-          <span className="w-2 h-2 rounded-full bg-[#C9A24B]" />
-          <span>AI Ready</span>
-        </span>
       </header>
 
       {/* Workspace Pill Switch */}
