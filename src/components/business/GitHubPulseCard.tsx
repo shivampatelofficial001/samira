@@ -14,8 +14,14 @@ interface RepoPulse {
   recentCommits: Array<{ sha: string; message: string }>;
 }
 
+interface RepoOption {
+  fullName: string;
+  private: boolean;
+}
+
 export function GitHubPulseCard() {
   const [repoName, setRepoName] = useState("shivampatelofficial001/samira");
+  const [reposList, setReposList] = useState<RepoOption[]>([]);
   const [data, setData] = useState<RepoPulse | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
@@ -45,6 +51,15 @@ export function GitHubPulseCard() {
 
   useEffect(() => {
     let active = true;
+    fetch("/api/github/repo?list=1")
+      .then((res) => (res.ok ? res.json() : null))
+      .then((json) => {
+        if (active && Array.isArray(json?.repos)) {
+          setReposList(json.repos);
+        }
+      })
+      .catch(() => {});
+
     fetch(
       `/api/github/repo?repo=${encodeURIComponent("shivampatelofficial001/samira")}`
     )
@@ -58,6 +73,7 @@ export function GitHubPulseCard() {
         }
       })
       .catch(() => {});
+
     return () => {
       active = false;
     };
@@ -88,14 +104,38 @@ export function GitHubPulseCard() {
             e.preventDefault();
             void loadRepo(repoName);
           }}
-          className="flex items-center gap-2"
+          className="flex flex-wrap items-center gap-2"
         >
+          {reposList.length > 0 && (
+            <select
+              aria-label="Select GitHub repository"
+              value={reposList.some((r) => r.fullName === repoName) ? repoName : ""}
+              onChange={(e) => {
+                const next = e.target.value;
+                if (next) {
+                  setRepoName(next);
+                  void loadRepo(next);
+                }
+              }}
+              className="rounded-full border border-[#E4E0EE] bg-[#F4F2F9]/80 px-3.5 py-1.5 text-xs text-[#0B1C30] outline-none focus:border-[#0051DF] max-w-[210px]"
+            >
+              <option value="" disabled>
+                All Repositories ({reposList.length})
+              </option>
+              {reposList.map((r) => (
+                <option key={r.fullName} value={r.fullName}>
+                  {r.fullName} {r.private ? "(Private)" : ""}
+                </option>
+              ))}
+            </select>
+          )}
+
           <input
             type="text"
             value={repoName}
             onChange={(e) => setRepoName(e.target.value)}
             placeholder="owner/repo"
-            className="rounded-full border border-[#E4E0EE] bg-[#F4F2F9]/60 px-3.5 py-1.5 text-xs text-[#0B1C30] outline-none focus:border-[#0051DF] focus:bg-white w-48 sm:w-56"
+            className="rounded-full border border-[#E4E0EE] bg-[#F4F2F9]/60 px-3.5 py-1.5 text-xs text-[#0B1C30] outline-none focus:border-[#0051DF] focus:bg-white w-44 sm:w-52"
           />
           <button
             type="submit"
