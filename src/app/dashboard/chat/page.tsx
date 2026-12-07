@@ -493,7 +493,7 @@ export default function ChatPage() {
 
           {tokenInfo && (
             <span
-              className={`hidden sm:inline-flex items-center px-2.5 py-1 rounded-full border text-[11px] font-mono ${
+              className={`hidden sm:inline-flex items-center px-2.5 py-1 rounded-full border text-[11px] font-sans tabular-nums ${
                 tokenInfo.warning80
                   ? "bg-[#FAF5E8] border-[#C9A24B]/40 text-[#795902]"
                   : "bg-[#F4F2F9] border-[#E4E0EE] text-[#4A5568]"

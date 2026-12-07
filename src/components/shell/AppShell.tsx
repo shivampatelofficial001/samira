@@ -188,7 +188,7 @@ export function AppShell({
               className="inline-flex items-center gap-2 px-3 py-2 rounded-full bg-white border border-[#E4E0EE] text-[#4A5568] hover:text-[#0B1C30] hover:border-[#C9A24B]/50 text-xs font-medium transition-colors"
             >
               <Search className="w-3.5 h-3.5 text-[#0051DF]" />
-              <span className="hidden lg:inline font-mono text-[11px] text-[#64748B]">
+              <span className="hidden lg:inline font-sans tabular-nums text-[11px] text-[#64748B]">
                 ⌘K
               </span>
             </button>

@@ -61,19 +61,7 @@ export function CommandPalette() {
 
   return (
     <>
-      <button
-        type="button"
-        onClick={() => setOpen(true)}
-        className="w-full md:w-auto inline-flex items-center justify-between gap-2 rounded-lg border border-[#E2E8F0] bg-[#F8FAFD] hover:border-[#0051DF]/50 px-2.5 py-1.5 text-xs text-[#475569] transition"
-      >
-        <span className="inline-flex items-center gap-1.5">
-          <Search className="h-3.5 w-3.5 text-[#0051DF]" />
-          <span className="hidden md:inline">Quick jump</span>
-        </span>
-        <kbd className="hidden md:inline rounded bg-white border border-[#E2E8F0] px-1.5 py-0.5 text-[10px] font-mono text-[#64748B]">
-          Ctrl K
-        </kbd>
-      </button>
+      null
 
       {open ? (
         <div

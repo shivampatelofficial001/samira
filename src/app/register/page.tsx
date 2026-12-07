@@ -52,9 +52,6 @@ export default function RegisterPage() {
             <SamiraLogo className="h-12 w-auto" />
           </div>
           <div>
-            <span className="inline-flex items-center gap-1.5 rounded-full bg-[#FAF5E8] border border-[#C9A24B]/35 px-3 py-0.5 text-[11px] font-medium text-[#795902]">
-              SAMIRA OS
-            </span>
             <h1 className="font-display text-2xl font-medium tracking-tight text-[#0B1C30] mt-2">
               Create your account
             </h1>

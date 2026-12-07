@@ -128,7 +128,7 @@ export default function NotificationsPage() {
                   >
                     {item.riskLevel} risk
                   </span>
-                  <span className="text-[11px] font-mono text-neutral-400">
+                  <span className="text-[11px] font-sans tabular-nums text-neutral-400">
                     {item.actionType}
                   </span>
                 </div>
@@ -141,7 +141,7 @@ export default function NotificationsPage() {
                 {item.title}
               </h3>
 
-              <pre className="rounded-xl bg-[#F4F2F9] border border-[#E4E0EE]/70 p-3 text-[11px] font-mono text-[#4A5568] overflow-x-auto">
+              <pre className="rounded-xl bg-[#F4F2F9] border border-[#E4E0EE]/70 p-3 text-[11px] font-sans tabular-nums text-[#4A5568] overflow-x-auto">
                 {JSON.stringify(item.previewPayload, null, 2)}
               </pre>
 

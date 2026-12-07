@@ -9,11 +9,6 @@ export default function HomePage() {
           <SamiraLogo className="h-14 w-auto" />
         </div>
 
-        <div className="inline-flex items-center gap-2 rounded-full bg-[#FAF5E8] border border-[#C9A24B]/35 px-3.5 py-1 text-xs font-medium text-[#795902]">
-          <span className="w-1.5 h-1.5 rounded-full bg-[#C9A24B]" />
-          <span>SAMIRA OS · v2.0</span>
-        </div>
-
         <div className="space-y-2">
           <h1 className="font-display text-3xl font-medium tracking-tight text-[#0B1C30]">
             Personal &amp; Business AI Operating System

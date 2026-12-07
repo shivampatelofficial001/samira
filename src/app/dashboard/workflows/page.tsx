@@ -262,7 +262,7 @@ export default function WorkflowsPage() {
                   className="rounded-lg border border-[#E2E8F0] bg-[#F8FAFD] p-3.5 space-y-2"
                 >
                   <div className="flex items-center justify-between gap-2">
-                    <span className="font-mono text-[11px] font-semibold text-[#0B1C30]">
+                    <span className="font-sans tabular-nums text-[11px] font-semibold text-[#0B1C30]">
                       Run {run.id.slice(0, 8)}
                     </span>
                     <StatusBadge
@@ -301,7 +301,7 @@ export default function WorkflowsPage() {
                               {sr.name}
                             </span>
                           </span>
-                          <span className="font-mono text-[10px] text-[#64748B] shrink-0">
+                          <span className="font-sans tabular-nums text-[10px] text-[#64748B] shrink-0">
                             {sr.attempts}x · {sr.durationMs}ms
                           </span>
                         </div>

@@ -204,7 +204,7 @@ export default function KnowledgeCenterPage() {
               value={newContent}
               onChange={(e) => setNewContent(e.target.value)}
               placeholder="Paste or write technical documentation, architecture notes, or specs..."
-              className="w-full rounded-lg border border-[#CBD5E1] bg-[#F8FAFD] px-3 py-2 text-xs text-[#0B1C30] font-mono"
+              className="w-full rounded-lg border border-[#CBD5E1] bg-[#F8FAFD] px-3 py-2 text-xs text-[#0B1C30] font-sans tabular-nums"
             />
             <div className="flex justify-end gap-2">
               <button

@@ -90,7 +90,7 @@ export function WorkspaceTaskBoard({
             ? "Alphabet Infosystems Tasks"
             : "Personal Tasks & Reminders"}
         </h2>
-        <span className="text-xs font-mono text-neutral-400">
+        <span className="text-xs font-sans tabular-nums text-neutral-400">
           {tasks.filter((t) => t.status !== "completed").length} open
         </span>
       </div>

@@ -151,7 +151,7 @@ export default function ActivityCenterPage() {
                   className="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-2"
                 >
                   <div className="min-w-0">
-                    <p className="text-xs font-mono font-semibold text-[#0B1C30] truncate">
+                    <p className="text-xs font-sans tabular-nums font-semibold text-[#0B1C30] truncate">
                       {log.action}
                     </p>
                     <p className="text-[11px] text-[#64748B] truncate">
@@ -164,7 +164,7 @@ export default function ActivityCenterPage() {
                     >
                       {log.status}
                     </StatusBadge>
-                    <span className="text-[11px] font-mono text-[#64748B]">
+                    <span className="text-[11px] font-sans tabular-nums text-[#64748B]">
                       {new Date(log.createdAt).toLocaleString("en-IN")}
                     </span>
                   </div>
@@ -212,7 +212,7 @@ export default function ActivityCenterPage() {
                   className="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-2"
                 >
                   <div className="min-w-0">
-                    <p className="text-xs font-mono font-semibold text-[#0B1C30]">
+                    <p className="text-xs font-sans tabular-nums font-semibold text-[#0B1C30]">
                       Run {run.id.slice(0, 8)}
                     </p>
                     <p className="text-[11px] text-[#64748B] truncate">

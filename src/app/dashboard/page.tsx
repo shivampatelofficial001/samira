@@ -115,12 +115,6 @@ async function OverviewContent() {
       {/* Personalized Greeting & SAMIRA Status */}
       <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 pb-3 border-b border-[#E2E8F0]">
         <div>
-          <div className="flex items-center gap-2 mb-1.5">
-            <StatusBadge variant="gold">SAMIRA OS</StatusBadge>
-            <StatusBadge variant={budget.allowed ? "success" : "danger"}>
-              {budget.allowed ? "AI Ready" : "Quota Reached"}
-            </StatusBadge>
-          </div>
           <h1 className="font-display text-2xl sm:text-3xl font-semibold tracking-tight text-[#0B1C30]">
             {greeting}, {userName}
           </h1>
@@ -153,7 +147,7 @@ async function OverviewContent() {
             <span className="text-xs font-medium text-[#64748B]">Open Tasks</span>
             <CheckSquare className="h-4 w-4 text-[#0051DF]" />
           </div>
-          <p className="text-2xl font-semibold text-[#0B1C30] mt-2 font-mono">
+          <p className="text-2xl font-semibold text-[#0B1C30] mt-2 font-sans tabular-nums">
             {String(briefing.summary.openTasksCount).padStart(2, "0")}
           </p>
           <Link
@@ -170,7 +164,7 @@ async function OverviewContent() {
             <span className="text-xs font-medium text-[#5B21B6]">Memory Center</span>
             <Brain className="h-4 w-4 text-[#5B21B6]" />
           </div>
-          <p className="text-2xl font-semibold text-[#0B1C30] mt-2 font-mono">
+          <p className="text-2xl font-semibold text-[#0B1C30] mt-2 font-sans tabular-nums">
             {String(memoryCount).padStart(2, "0")}
           </p>
           <Link
@@ -187,7 +181,7 @@ async function OverviewContent() {
             <span className="text-xs font-medium text-[#64748B]">Action Guardian</span>
             <ShieldCheck className="h-4 w-4 text-[#C9A24B]" />
           </div>
-          <p className="text-2xl font-semibold text-[#0B1C30] mt-2 font-mono">
+          <p className="text-2xl font-semibold text-[#0B1C30] mt-2 font-sans tabular-nums">
             {String(briefing.summary.pendingApprovalsCount).padStart(2, "0")}
           </p>
           <Link
@@ -204,10 +198,10 @@ async function OverviewContent() {
             <span className="text-xs font-medium text-[#64748B]">Daily AI Quota</span>
             <Activity className="h-4 w-4 text-[#0051DF]" />
           </div>
-          <p className="text-2xl font-semibold text-[#0B1C30] mt-2 font-mono">
+          <p className="text-2xl font-semibold text-[#0B1C30] mt-2 font-sans tabular-nums">
             {quotaPercent}%
           </p>
-          <p className="text-[11px] text-[#64748B] mt-2 font-mono truncate">
+          <p className="text-[11px] text-[#64748B] mt-2 font-sans tabular-nums truncate">
             {budget.usedToday.toLocaleString()} / {budget.limit.toLocaleString()}
           </p>
         </SurfaceCard>
@@ -405,7 +399,7 @@ async function OverviewContent() {
                   className="rounded-lg border border-[#E2E8F0] bg-[#F8FAFD] p-2.5 flex items-center justify-between gap-2"
                 >
                   <div className="min-w-0">
-                    <p className="text-[11px] font-mono font-medium text-[#0B1C30] truncate">
+                    <p className="text-[11px] font-sans tabular-nums font-medium text-[#0B1C30] truncate">
                       {log.action}
                     </p>
                     <p className="text-[10px] text-[#64748B]">

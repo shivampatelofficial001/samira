@@ -64,7 +64,7 @@ async function AgentsContent() {
               {agent.permissions.map((perm) => (
                 <span
                   key={perm}
-                  className="rounded-md bg-emerald-50/70 border border-emerald-200/60 px-2 py-0.5 text-[10px] font-mono text-emerald-700"
+                  className="rounded-md bg-emerald-50/70 border border-emerald-200/60 px-2 py-0.5 text-[10px] font-sans tabular-nums text-emerald-700"
                 >
                   {perm}
                 </span>
@@ -96,12 +96,12 @@ async function AgentsContent() {
                   <p className="font-medium text-[#0B1C30] truncate">
                     {ex.agentName}
                   </p>
-                  <p className="text-[11px] font-mono text-neutral-400 truncate">
+                  <p className="text-[11px] font-sans tabular-nums text-neutral-400 truncate">
                     {ex.workspaceType} • {ex.intent}
                   </p>
                 </div>
                 <div className="flex items-center gap-2 shrink-0">
-                  <span className="text-[11px] font-mono text-neutral-400 tabular-nums">
+                  <span className="text-[11px] font-sans tabular-nums text-neutral-400 tabular-nums">
                     {ex.durationMs}ms
                   </span>
                   <span className="rounded-full bg-emerald-50 border border-emerald-200/70 px-2 py-0.5 text-[10px] font-medium text-emerald-700">

@@ -224,7 +224,7 @@ export default function SettingsPage() {
             <div className="space-y-3">
               <div className="rounded-lg border border-[#E2E8F0] bg-[#F8FAFD] p-3 flex items-center justify-between">
                 <span className="text-xs text-[#475569]">Daily Hard Quota (IST)</span>
-                <span className="font-mono text-xs font-semibold text-[#0B1C30]">
+                <span className="font-sans tabular-nums text-xs font-semibold text-[#0B1C30]">
                   {aiStatus.usedToday.toLocaleString()} /{" "}
                   {aiStatus.limit.toLocaleString()}
                 </span>
@@ -241,10 +241,10 @@ export default function SettingsPage() {
                         key={idx}
                         className="rounded-lg border border-[#E2E8F0] bg-[#F8FAFD] px-3 py-2 flex items-center justify-between text-xs"
                       >
-                        <span className="font-mono text-[#0B1C30] truncate">
+                        <span className="font-sans tabular-nums text-[#0B1C30] truncate">
                           {row.provider} · {row.model}
                         </span>
-                        <span className="font-mono text-[#0051DF] shrink-0">
+                        <span className="font-sans tabular-nums text-[#0051DF] shrink-0">
                           {row.totalTokens.toLocaleString()} tok ({row.requests}x)
                         </span>
                       </div>
@@ -311,7 +311,7 @@ export default function SettingsPage() {
                 <p className="text-xs font-semibold text-[#0B1C30]">
                   {item.name}
                 </p>
-                <p className="text-[11px] font-mono text-[#64748B] mt-0.5 truncate">
+                <p className="text-[11px] font-sans tabular-nums text-[#64748B] mt-0.5 truncate">
                   {item.detail}
                 </p>
               </div>
