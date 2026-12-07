@@ -80,7 +80,7 @@ export function AppShell({
   };
 
   return (
-    <div className="min-h-screen bg-[#F4F2F9] text-[#0B1C30] flex flex-col">
+    <div className="min-h-dvh w-full overflow-x-hidden bg-[#F4F2F9] text-[#0B1C30] flex flex-col">
       <CommandPalette />
 
       {/* Desktop & Tablet Floating Header */}

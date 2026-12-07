@@ -414,7 +414,7 @@ export default function ChatPage() {
       : ["cloudflare", "google", "groq"];
 
   return (
-    <div className="relative flex flex-col min-h-[calc(100dvh-9.5rem)] md:h-[calc(100dvh-6.25rem)] gap-3">
+    <div className="relative flex flex-col h-[calc(100dvh-11rem)] md:h-[calc(100dvh-8.75rem)] overflow-hidden gap-3">
       {/* Salon Top Control Plinth */}
       <div className="bg-white border border-[#E4E0EE] rounded-2xl px-3.5 py-2.5 shadow-[0_2px_12px_-4px_rgba(11,28,48,0.05)] flex flex-wrap items-center justify-between gap-2">
         {/* Workspace Toggle */}
@@ -654,7 +654,7 @@ export default function ChatPage() {
       {/* Floating Pill Composer */}
       <form
         onSubmit={handleSubmit}
-        className="sticky bottom-2 md:bottom-3 z-20 shrink-0 max-w-3xl w-full mx-auto bg-white border border-[#E4E0EE] focus-within:border-[#0051DF] rounded-[28px] p-2 pl-4 shadow-[0_10px_30px_-8px_rgba(11,28,48,0.12)] flex items-end gap-2 transition-colors"
+        className="shrink-0 md:mb-4 max-w-3xl w-full mx-auto bg-white border border-[#E4E0EE] focus-within:border-[#0051DF] rounded-[28px] p-2 pl-4 shadow-[0_10px_30px_-8px_rgba(11,28,48,0.12)] flex items-end gap-2 transition-colors"
       >
         <textarea
           ref={textareaRef}

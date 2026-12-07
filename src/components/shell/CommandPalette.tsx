@@ -61,7 +61,7 @@ export function CommandPalette() {
 
   return (
     <>
-      null
+      {null}
 
       {open ? (
         <div
