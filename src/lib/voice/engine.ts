@@ -206,8 +206,83 @@ export function startListening(params: {
   onEnd: () => void;
 }): RecognitionController | null {
   if (!isSpeechRecognitionSupported()) {
-    params.onError("Speech recognition is not supported in this browser.");
-    return null;
+    if (
+      typeof navigator === "undefined" ||
+      !navigator.mediaDevices?.getUserMedia ||
+      typeof MediaRecorder === "undefined"
+    ) {
+      params.onError("Speech recognition is not supported in this browser.");
+      return null;
+    }
+
+    let recorder: MediaRecorder | null = null;
+    let stream: MediaStream | null = null;
+    let stopped = false;
+
+    const cleanup = () => {
+      stream?.getTracks().forEach((t) => t.stop());
+      stream = null;
+    };
+
+    navigator.mediaDevices
+      .getUserMedia({ audio: true })
+      .then((mediaStream) => {
+        if (stopped) {
+          mediaStream.getTracks().forEach((t) => t.stop());
+          return;
+        }
+        stream = mediaStream;
+        const chunks: BlobPart[] = [];
+        recorder = new MediaRecorder(mediaStream);
+        recorder.ondataavailable = (e) => {
+          if (e.data.size > 0) chunks.push(e.data);
+        };
+        recorder.onstop = async () => {
+          cleanup();
+          try {
+            const blob = new Blob(chunks, { type: "audio/webm" });
+            const fd = new FormData();
+            fd.append("audio", blob, "voice.webm");
+            const res = await fetch("/api/voice/transcribe", {
+              method: "POST",
+              body: fd,
+            });
+            const data = await res.json();
+            if (!res.ok) {
+              params.onError(data?.error ?? "Whisper transcription failed.");
+            } else if (data?.text) {
+              params.onResult(String(data.text), true);
+            }
+          } catch {
+            params.onError("Failed to transcribe voice audio.");
+          } finally {
+            params.onEnd();
+          }
+        };
+        recorder.start();
+        setTimeout(() => {
+          if (recorder && recorder.state === "recording") {
+            recorder.stop();
+          }
+        }, 15000);
+      })
+      .catch(() => {
+        cleanup();
+        params.onError("Microphone permission denied.");
+        params.onEnd();
+      });
+
+    return {
+      stop: () => {
+        stopped = true;
+        if (recorder && recorder.state === "recording") {
+          recorder.stop();
+        } else {
+          cleanup();
+          params.onEnd();
+        }
+      },
+    };
   }
 
   const w = window as unknown as {

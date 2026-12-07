@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { classifyActionRisk } from "../src/lib/guardian/risk.ts";
-import { parseVoiceCommand } from "../src/lib/voice/engine.ts";
+import { getSpeechLocale, isSpeechRecognitionSupported, parseVoiceCommand } from "../src/lib/voice/engine.ts";
 import { classifyPromptTier, planBrainExecution } from "../src/lib/brain/router.ts";
 import { executeWorkflowSteps } from "../src/lib/workflows/runner.ts";
 import { selectAgentForRequest } from "../src/lib/agents/selector.ts";
@@ -134,4 +134,15 @@ test("Workflow runner reports completed_with_warnings when continueOnError step 
   });
   assert.equal(report.status, "completed_with_warnings");
   assert.equal(report.stepResults.length, 2);
+});
+
+test("Voice engine resolves Indian locales and handles SSR safely", () => {
+  assert.equal(getSpeechLocale("gu"), "gu-IN");
+  assert.equal(getSpeechLocale("hi"), "hi-IN");
+  assert.equal(getSpeechLocale("en"), "en-IN");
+  assert.equal(isSpeechRecognitionSupported(), false);
+  assert.deepEqual(parseVoiceCommand("switch to personal"), {
+    type: "switch_workspace",
+    workspace: "personal",
+  });
 });
