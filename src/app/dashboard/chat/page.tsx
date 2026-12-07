@@ -414,7 +414,7 @@ export default function ChatPage() {
       : ["cloudflare", "google", "groq"];
 
   return (
-    <div className="relative flex flex-col h-[calc(100dvh-10.5rem)] md:h-[calc(100vh-7.5rem)] gap-3">
+    <div className="relative flex flex-col min-h-[calc(100dvh-9.5rem)] md:h-[calc(100dvh-6.25rem)] gap-3">
       {/* Salon Top Control Plinth */}
       <div className="bg-white border border-[#E4E0EE] rounded-2xl px-3.5 py-2.5 shadow-[0_2px_12px_-4px_rgba(11,28,48,0.05)] flex flex-wrap items-center justify-between gap-2">
         {/* Workspace Toggle */}
@@ -561,14 +561,7 @@ export default function ChatPage() {
       <div className="flex-1 overflow-y-auto px-1 space-y-4">
         {messages.length === 0 ? (
           <div className="h-full flex flex-col items-center justify-center text-center px-3 py-6">
-            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#FAF5E8] border border-[#C9A24B]/35 text-[#795902] text-xs font-medium mb-4">
-              <Sparkles className="w-3.5 h-3.5 text-[#C9A24B]" />
-              <span>
-                {workspace === "business"
-                  ? "Alphabet Infosystems Salon"
-                  : "Personal Spatial Salon"}
-              </span>
-            </span>
+            
 
             <h1 className="font-display text-3xl md:text-4xl font-medium text-[#0B1C30] tracking-tight mb-2">
               {getSalonGreeting()}
@@ -661,7 +654,7 @@ export default function ChatPage() {
       {/* Floating Pill Composer */}
       <form
         onSubmit={handleSubmit}
-        className="max-w-3xl w-full mx-auto bg-white border border-[#E4E0EE] focus-within:border-[#0051DF] rounded-[28px] p-2 pl-4 shadow-[0_10px_30px_-8px_rgba(11,28,48,0.1)] flex items-end gap-2 transition-colors"
+        className="sticky bottom-2 md:bottom-3 z-20 shrink-0 max-w-3xl w-full mx-auto bg-white border border-[#E4E0EE] focus-within:border-[#0051DF] rounded-[28px] p-2 pl-4 shadow-[0_10px_30px_-8px_rgba(11,28,48,0.12)] flex items-end gap-2 transition-colors"
       >
         <textarea
           ref={textareaRef}

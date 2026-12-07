@@ -10,18 +10,19 @@ export default function NotFoundPage() {
           <SamiraLogo className="h-12 w-auto" />
         </div>
 
-        <div className="inline-flex items-center gap-2 rounded-full bg-[#FAF5E8] border border-[#C9A24B]/35 px-3.5 py-1 text-xs font-medium text-[#795902]">
-          <span className="w-1.5 h-1.5 rounded-full bg-[#C9A24B]" />
-          <span className="font-mono">404 · Route Not Found</span>
-        </div>
-
-        <div className="space-y-2">
-          <h1 className="font-display text-3xl font-medium tracking-tight text-[#0B1C30]">
+        <div className="relative py-2 space-y-2">
+          <span
+            aria-hidden="true"
+            className="pointer-events-none select-none absolute inset-x-0 top-1/2 -translate-y-1/2 text-[112px] font-bold leading-none tracking-tighter text-[#3B2878]/[0.07]"
+          >
+            404
+          </span>
+          <h1 className="relative z-10 font-display text-3xl font-medium tracking-tight text-[#0B1C30]">
             We couldn&apos;t find that page
           </h1>
-          <p className="text-sm text-[#64748B] leading-relaxed">
-            This link may be outdated or moved inside SAMIRA OS. Return to your
-            Overview or jump straight into the Spatial AI Salon.
+          <p className="relative z-10 text-sm text-[#64748B] leading-relaxed">
+            This link may be outdated or moved inside SAMIRA. Return to your
+            Overview or jump straight into Chat.
           </p>
         </div>
 
