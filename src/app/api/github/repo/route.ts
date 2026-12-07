@@ -1,6 +1,16 @@
 import { NextResponse } from "next/server";
+import { z } from "zod";
 import { auth } from "@/auth";
-import { isSafeGithubRepo } from "@/lib/validation";
+import { db } from "@/db";
+import { actionApprovals } from "@/db/schema";
+import { recordAuditLog } from "@/lib/audit";
+import { isSafeGithubRepo, parseJsonBody } from "@/lib/validation";
+
+const createIssueSchema = z.object({
+  repo: z.string().trim().min(3).max(120),
+  title: z.string().trim().min(2).max(180),
+  body: z.string().trim().max(2000).optional(),
+});
 
 export async function GET(request: Request) {
   const session = await auth();
@@ -25,7 +35,7 @@ export async function GET(request: Request) {
     }
     try {
       const res = await fetch(
-        "https://api.github.com/user/repos?sort=updated&per_page=40&affiliation=owner,collaborator,organization_member",
+        "https://api.github.com/user/repos?sort=updated&per_page=40",
         { headers, signal: AbortSignal.timeout(5000) }
       );
       if (!res.ok) {
@@ -109,4 +119,57 @@ export async function GET(request: Request) {
       { status: 502 }
     );
   }
+}
+
+export async function POST(request: Request) {
+  const session = await auth();
+  if (!session?.user?.id) {
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
+
+  const parsed = await parseJsonBody(request, createIssueSchema);
+  if ("errorResponse" in parsed) {
+    return parsed.errorResponse;
+  }
+
+  const { repo, title, body } = parsed.data;
+  if (!isSafeGithubRepo(repo)) {
+    return NextResponse.json(
+      { error: "Provide repo in owner/name format." },
+      { status: 400 }
+    );
+  }
+
+  const [approval] = await db
+    .insert(actionApprovals)
+    .values({
+      userId: session.user.id,
+      workspaceType: "business",
+      actionType: "create_github_issue",
+      title: `Create GitHub Issue in ${repo}: ${title}`,
+      riskLevel: "high",
+      previewPayload: {
+        repo,
+        title,
+        body: body ?? "",
+      },
+      approvalStatus: "pending",
+      executionStatus: "queued",
+    })
+    .returning({ id: actionApprovals.id });
+
+  await recordAuditLog({
+    userId: session.user.id,
+    workspaceType: "business",
+    action: "GUARDIAN_QUEUE",
+    resource: `github:${repo}`,
+    status: "success",
+    metadata: { actionType: "create_github_issue", approvalId: approval.id },
+  });
+
+  return NextResponse.json({
+    queued: true,
+    approvalId: approval.id,
+    message: "Queued in Action Guardian for your approval.",
+  });
 }
