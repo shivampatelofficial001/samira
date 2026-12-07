@@ -4,7 +4,7 @@ import { db } from "@/db";
 import { memories } from "@/db/schema";
 import { recordAuditLog } from "@/lib/audit";
 import { resolveAIModel, type AIProviderName } from "@/lib/ai/provider";
-import { recordAIUsage } from "@/lib/ai/circuit-breaker";
+import { checkDailyTokenBudget, recordAIUsage } from "@/lib/ai/circuit-breaker";
 import { escapeIlikePattern } from "@/lib/validation";
 import { generateEmbedding } from "./embeddings";
 
@@ -190,6 +190,11 @@ export async function extractAndSaveImportantMemory(params: {
   }
 
   try {
+    const budget = await checkDailyTokenBudget(params.userId);
+    if (!budget.allowed || budget.usedToday >= budget.limit * 0.95) {
+      return;
+    }
+
     const resolved = resolveAIModel(params.provider, "fast");
     const { text, usage } = await generateText({
       model: resolved.model,
