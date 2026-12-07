@@ -16,13 +16,13 @@ export default function BusinessWorkspacePage() {
     <div className="space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
         <div>
-          <span className="inline-flex items-center gap-1.5 text-xs font-medium text-neutral-500">
+          <span className="inline-flex items-center gap-1.5 text-xs font-medium text-[#64748B]">
             <Briefcase className="h-3.5 w-3.5" /> Business Workspace
           </span>
-          <h1 className="text-2xl font-semibold tracking-tight text-neutral-950 mt-1">
+          <h1 className="font-display text-3xl font-medium tracking-tight text-[#0B1C30] mt-1">
             Alphabet Infosystems
           </h1>
-          <p className="text-sm text-neutral-500 mt-1">
+          <p className="text-sm text-[#64748B] mt-1">
             Dedicated command center for projects, client workflows, and
             engineering operations.
           </p>
@@ -30,23 +30,23 @@ export default function BusinessWorkspacePage() {
 
         <Link
           href="/dashboard/knowledge"
-          className="inline-flex items-center gap-1.5 rounded-xl border border-neutral-200 bg-white px-3.5 py-2 text-xs font-medium text-neutral-800 hover:bg-neutral-50 self-start"
+          className="inline-flex items-center gap-1.5 rounded-xl border border-[#E4E0EE] bg-white px-3.5 py-2 text-xs font-medium text-[#0B1C30] hover:bg-[#EAE6F5] self-start"
         >
           <BookOpen className="h-3.5 w-3.5" />
           <span>Knowledge Center</span>
         </Link>
       </div>
 
-      <div className="bg-white rounded-2xl p-5 ring-1 ring-black/[0.05] shadow-[0_1px_2px_rgba(0,0,0,0.03)]">
+      <div className="bg-white rounded-2xl p-5 border border-[#E4E0EE] shadow-[0_1px_2px_rgba(0,0,0,0.03)]">
         <div className="flex items-center gap-2 mb-3">
-          <Layers className="h-4 w-4 text-neutral-700" />
+          <Layers className="h-4 w-4 text-[#4A5568]" />
           <h2 className="text-sm font-semibold">Core Service Lines</h2>
         </div>
         <div className="flex flex-wrap gap-2">
           {serviceAreas.map((service) => (
             <span
               key={service}
-              className="rounded-full border border-neutral-200 bg-neutral-50 px-3 py-1 text-xs font-medium text-neutral-700"
+              className="rounded-full border border-[#E4E0EE] bg-[#F4F2F9] px-3 py-1 text-xs font-medium text-[#4A5568]"
             >
               {service}
             </span>

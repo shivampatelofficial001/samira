@@ -80,10 +80,10 @@ export default function NotificationsPage() {
     <div className="space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
         <div>
-          <span className="inline-flex items-center gap-1.5 text-xs font-medium text-neutral-500">
+          <span className="inline-flex items-center gap-1.5 text-xs font-medium text-[#64748B]">
             <Bell className="h-3.5 w-3.5" /> Action Guardian
           </span>
-          <h1 className="text-2xl font-semibold tracking-tight text-neutral-950 mt-0.5">
+          <h1 className="font-display text-3xl font-medium tracking-tight text-[#0B1C30] mt-0.5">
             Approvals &amp; Alerts
           </h1>
         </div>
@@ -91,21 +91,21 @@ export default function NotificationsPage() {
           type="button"
           onClick={handleTestProposal}
           disabled={creating}
-          className="rounded-xl border border-neutral-200 bg-white px-3.5 py-2 text-xs font-medium text-neutral-800 hover:bg-neutral-50 disabled:opacity-50"
+          className="rounded-xl border border-[#E4E0EE] bg-white px-3.5 py-2 text-xs font-medium text-[#0B1C30] hover:bg-[#EAE6F5] disabled:opacity-50"
         >
           {creating ? "Creating..." : "Simulate Guarded Action"}
         </button>
       </div>
 
       {loading ? (
-        <div className="bg-white rounded-2xl p-6 text-xs text-neutral-500 ring-1 ring-black/[0.05]">
+        <div className="bg-white rounded-2xl p-6 text-xs text-[#64748B] border border-[#E4E0EE]">
           Loading approvals...
         </div>
       ) : approvals.length === 0 ? (
-        <div className="bg-white rounded-2xl p-8 ring-1 ring-black/[0.05] text-center">
+        <div className="bg-white rounded-2xl p-8 border border-[#E4E0EE] text-center">
           <ShieldAlert className="h-6 w-6 text-neutral-400 mx-auto" />
           <h2 className="text-sm font-semibold mt-3">No pending approvals</h2>
-          <p className="text-xs text-neutral-500 mt-1 max-w-sm mx-auto">
+          <p className="text-xs text-[#64748B] mt-1 max-w-sm mx-auto">
             High-risk actions require your explicit approval here with a dry-run
             preview before execution.
           </p>
@@ -115,7 +115,7 @@ export default function NotificationsPage() {
           {approvals.map((item) => (
             <div
               key={item.id}
-              className="bg-white rounded-2xl p-5 ring-1 ring-black/[0.05] shadow-[0_1px_2px_rgba(0,0,0,0.03)] space-y-3"
+              className="bg-white rounded-2xl p-5 border border-[#E4E0EE] shadow-[0_1px_2px_rgba(0,0,0,0.03)] space-y-3"
             >
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="flex items-center gap-2">
@@ -132,16 +132,16 @@ export default function NotificationsPage() {
                     {item.actionType}
                   </span>
                 </div>
-                <span className="rounded-full bg-neutral-100 px-2.5 py-0.5 text-[10px] font-medium uppercase text-neutral-700">
+                <span className="rounded-full bg-[#F4F2F9] px-2.5 py-0.5 text-[10px] font-medium uppercase text-[#4A5568]">
                   {item.approvalStatus} • {item.executionStatus}
                 </span>
               </div>
 
-              <h3 className="text-sm font-semibold text-neutral-950">
+              <h3 className="text-sm font-semibold text-[#0B1C30]">
                 {item.title}
               </h3>
 
-              <pre className="rounded-xl bg-neutral-50 border border-neutral-200/70 p-3 text-[11px] font-mono text-neutral-700 overflow-x-auto">
+              <pre className="rounded-xl bg-[#F4F2F9] border border-[#E4E0EE]/70 p-3 text-[11px] font-mono text-[#4A5568] overflow-x-auto">
                 {JSON.stringify(item.previewPayload, null, 2)}
               </pre>
 
@@ -158,7 +158,7 @@ export default function NotificationsPage() {
                   <button
                     type="button"
                     onClick={() => handleDecide(item.id, "rejected")}
-                    className="inline-flex items-center gap-1.5 rounded-xl border border-neutral-200 bg-white px-3.5 py-2 text-xs font-medium text-neutral-700"
+                    className="inline-flex items-center gap-1.5 rounded-xl border border-[#E4E0EE] bg-white px-3.5 py-2 text-xs font-medium text-[#4A5568]"
                   >
                     <X className="h-3.5 w-3.5" />
                     <span>Reject</span>

@@ -133,11 +133,11 @@ export function BusinessProjectsBoard() {
   }
 
   return (
-    <div className="bg-white rounded-2xl p-5 ring-1 ring-black/[0.05] shadow-[0_1px_2px_rgba(0,0,0,0.03)] space-y-4">
+    <div className="bg-white rounded-2xl p-5 border border-[#E4E0EE] shadow-[0_1px_2px_rgba(0,0,0,0.03)] space-y-4">
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-2">
-          <FolderGit2 className="h-4 w-4 text-neutral-700" />
-          <h2 className="text-sm font-semibold text-neutral-950">
+          <FolderGit2 className="h-4 w-4 text-[#4A5568]" />
+          <h2 className="text-sm font-semibold text-[#0B1C30]">
             Projects &amp; GitHub Sync
           </h2>
         </div>
@@ -154,7 +154,7 @@ export function BusinessProjectsBoard() {
       {showForm && (
         <form
           onSubmit={handleCreate}
-          className="rounded-xl border border-neutral-200 bg-[#FAFBFD] p-4 space-y-3"
+          className="rounded-xl border border-[#E4E0EE] bg-[#FAFBFD] p-4 space-y-3"
         >
           <input
             type="text"
@@ -162,13 +162,13 @@ export function BusinessProjectsBoard() {
             value={name}
             onChange={(e) => setName(e.target.value)}
             placeholder="Project Name (e.g., Samira AI OS)"
-            className="w-full rounded-lg border border-neutral-200 bg-white px-3 py-2 text-sm outline-none"
+            className="w-full rounded-lg border border-[#E4E0EE] bg-white px-3 py-2 text-sm outline-none"
           />
           <div className="grid gap-2 sm:grid-cols-2">
             <select
               value={serviceLine}
               onChange={(e) => setServiceLine(e.target.value)}
-              className="rounded-lg border border-neutral-200 bg-white px-3 py-2 text-xs outline-none"
+              className="rounded-lg border border-[#E4E0EE] bg-white px-3 py-2 text-xs outline-none"
             >
               <option>Website Development</option>
               <option>ERP Systems</option>
@@ -181,7 +181,7 @@ export function BusinessProjectsBoard() {
               value={clientName}
               onChange={(e) => setClientName(e.target.value)}
               placeholder="Client / Internal (optional)"
-              className="rounded-lg border border-neutral-200 bg-white px-3 py-2 text-xs outline-none"
+              className="rounded-lg border border-[#E4E0EE] bg-white px-3 py-2 text-xs outline-none"
             />
           </div>
           <input
@@ -189,13 +189,13 @@ export function BusinessProjectsBoard() {
             value={githubRepo}
             onChange={(e) => setGithubRepo(e.target.value)}
             placeholder="GitHub Repo (e.g., shivampatelofficial001/samira)"
-            className="w-full rounded-lg border border-neutral-200 bg-white px-3 py-2 text-xs font-mono outline-none"
+            className="w-full rounded-lg border border-[#E4E0EE] bg-white px-3 py-2 text-xs font-mono outline-none"
           />
           <div className="flex justify-end gap-2">
             <button
               type="button"
               onClick={() => setShowForm(false)}
-              className="rounded-lg border border-neutral-200 bg-white px-3 py-1.5 text-xs"
+              className="rounded-lg border border-[#E4E0EE] bg-white px-3 py-1.5 text-xs"
             >
               Cancel
             </button>
@@ -211,9 +211,9 @@ export function BusinessProjectsBoard() {
       )}
 
       {loading ? (
-        <p className="text-xs text-neutral-500">Loading projects...</p>
+        <p className="text-xs text-[#64748B]">Loading projects...</p>
       ) : projects.length === 0 ? (
-        <p className="text-xs text-neutral-500 py-2">
+        <p className="text-xs text-[#64748B] py-2">
           No projects tracked yet. Add a project to link tasks and GitHub
           repositories.
         </p>
@@ -226,7 +226,7 @@ export function BusinessProjectsBoard() {
             return (
               <div
                 key={project.id}
-                className="rounded-xl border border-neutral-200/80 p-4 space-y-2.5"
+                className="rounded-xl border border-[#E4E0EE] p-4 space-y-2.5"
               >
                 <div className="flex items-start justify-between gap-2">
                   <div>
@@ -235,12 +235,12 @@ export function BusinessProjectsBoard() {
                         {project.serviceLine}
                       </span>
                       {project.clientName && (
-                        <span className="text-[11px] text-neutral-500">
+                        <span className="text-[11px] text-[#64748B]">
                           • {project.clientName}
                         </span>
                       )}
                     </div>
-                    <h3 className="text-sm font-semibold text-neutral-950 mt-1.5">
+                    <h3 className="text-sm font-semibold text-[#0B1C30] mt-1.5">
                       {project.name}
                     </h3>
                   </div>
@@ -254,7 +254,7 @@ export function BusinessProjectsBoard() {
                           e.target.value as ProjectItem["status"]
                         )
                       }
-                      className="rounded-lg border border-neutral-200 bg-neutral-50 px-2 py-1 text-[11px] font-medium"
+                      className="rounded-lg border border-[#E4E0EE] bg-[#F4F2F9] px-2 py-1 text-[11px] font-medium"
                     >
                       <option value="planning">Planning</option>
                       <option value="active">Active</option>
@@ -274,7 +274,7 @@ export function BusinessProjectsBoard() {
 
                 {project.githubRepo && (
                   <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
-                    <span className="inline-flex items-center gap-1 text-[11px] font-mono text-neutral-500">
+                    <span className="inline-flex items-center gap-1 text-[11px] font-mono text-[#64748B]">
                       <GitBranch className="h-3 w-3" />
                       {project.githubRepo}
                     </span>
@@ -282,7 +282,7 @@ export function BusinessProjectsBoard() {
                       type="button"
                       onClick={() => inspectRepo(project)}
                       disabled={inspectingId === project.id}
-                      className="rounded-lg border border-neutral-200 bg-white px-2.5 py-1 text-[11px] font-medium text-neutral-700 hover:bg-neutral-50"
+                      className="rounded-lg border border-[#E4E0EE] bg-white px-2.5 py-1 text-[11px] font-medium text-[#4A5568] hover:bg-[#EAE6F5]"
                     >
                       {inspectingId === project.id
                         ? "Checking..."
@@ -294,13 +294,13 @@ export function BusinessProjectsBoard() {
                 {err && <p className="text-[11px] text-red-600">{err}</p>}
 
                 {info && (
-                  <div className="rounded-lg bg-neutral-50 border border-neutral-200/70 p-3 text-[11px] space-y-1.5">
-                    <div className="flex items-center justify-between font-mono text-neutral-600">
+                  <div className="rounded-lg bg-[#F4F2F9] border border-[#E4E0EE]/70 p-3 text-[11px] space-y-1.5">
+                    <div className="flex items-center justify-between font-mono text-[#4A5568]">
                       <span>Branch: {info.repo.defaultBranch}</span>
                       <span>Open issues: {info.repo.openIssues}</span>
                     </div>
                     {info.recentCommits.map((c) => (
-                      <div key={c.sha} className="text-neutral-700 truncate">
+                      <div key={c.sha} className="text-[#4A5568] truncate">
                         <span className="font-mono text-neutral-400 mr-1.5">
                           {c.sha}
                         </span>

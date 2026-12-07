@@ -83,9 +83,9 @@ export function WorkspaceTaskBoard({
   }
 
   return (
-    <div className="bg-white rounded-2xl p-5 ring-1 ring-black/[0.05] shadow-[0_1px_2px_rgba(0,0,0,0.03)] space-y-4">
+    <div className="bg-white rounded-2xl p-5 border border-[#E4E0EE] shadow-[0_1px_2px_rgba(0,0,0,0.03)] space-y-4">
       <div className="flex items-center justify-between">
-        <h2 className="text-sm font-semibold text-neutral-950">
+        <h2 className="text-sm font-semibold text-[#0B1C30]">
           {workspaceType === "business"
             ? "Alphabet Infosystems Tasks"
             : "Personal Tasks & Reminders"}
@@ -101,7 +101,7 @@ export function WorkspaceTaskBoard({
           value={title}
           onChange={(e) => setTitle(e.target.value)}
           placeholder="Add a new task..."
-          className="flex-1 rounded-xl border border-neutral-200 bg-[#FAFBFD] px-3 py-2 text-sm outline-none focus:border-neutral-900 focus:bg-white"
+          className="flex-1 rounded-xl border border-[#E4E0EE] bg-[#FAFBFD] px-3 py-2 text-sm outline-none focus:border-[#0051DF] focus:bg-white"
         />
         <div className="flex gap-2">
           <select
@@ -109,7 +109,7 @@ export function WorkspaceTaskBoard({
             onChange={(e) =>
               setPriority(e.target.value as "low" | "medium" | "high")
             }
-            className="rounded-xl border border-neutral-200 bg-neutral-50 px-2.5 py-2 text-xs font-medium outline-none"
+            className="rounded-xl border border-[#E4E0EE] bg-[#F4F2F9] px-2.5 py-2 text-xs font-medium outline-none"
           >
             <option value="high">High</option>
             <option value="medium">Medium</option>
@@ -127,9 +127,9 @@ export function WorkspaceTaskBoard({
       </form>
 
       {loading ? (
-        <p className="text-xs text-neutral-500">Loading tasks...</p>
+        <p className="text-xs text-[#64748B]">Loading tasks...</p>
       ) : tasks.length === 0 ? (
-        <p className="text-xs text-neutral-500 py-3">
+        <p className="text-xs text-[#64748B] py-3">
           No tasks yet in this workspace.
         </p>
       ) : (
@@ -153,7 +153,7 @@ export function WorkspaceTaskBoard({
                   )}
                   <span
                     className={`text-sm truncate ${
-                      done ? "line-through text-neutral-400" : "text-neutral-900"
+                      done ? "line-through text-neutral-400" : "text-[#0B1C30]"
                     }`}
                   >
                     {task.title}
@@ -166,7 +166,7 @@ export function WorkspaceTaskBoard({
                         ? "bg-rose-50 text-rose-700"
                         : task.priority === "medium"
                         ? "bg-amber-50 text-amber-700"
-                        : "bg-neutral-100 text-neutral-600"
+                        : "bg-[#F4F2F9] text-[#4A5568]"
                     }`}
                   >
                     {task.priority}
