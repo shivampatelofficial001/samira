@@ -4,6 +4,7 @@ import { useState } from "react";
 import { signIn } from "next-auth/react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
+import { SamiraLogo } from "@/components/shell/SamiraLogo";
 
 export default function LoginPage() {
   const router = useRouter();
@@ -35,20 +36,25 @@ export default function LoginPage() {
   }
 
   return (
-    <main className="min-h-screen bg-[#FBFBFD] text-neutral-900 flex items-center justify-center px-4">
-      <div className="w-full max-w-sm bg-white border border-neutral-200/80 rounded-2xl p-6 shadow-sm">
-        <div className="mb-6">
-          <p className="text-xs font-medium uppercase tracking-wider text-neutral-500">
-            Samira OS
-          </p>
-          <h1 className="text-xl font-semibold tracking-tight mt-1">
-            Sign in to your workspace
-          </h1>
+    <main className="min-h-screen bg-[#F4F2F9] text-[#0B1C30] flex items-center justify-center px-4 py-10">
+      <div className="w-full max-w-sm bg-white border border-[#E4E0EE] rounded-[28px] p-7 shadow-[0_14px_36px_-10px_rgba(11,28,48,0.08)]">
+        <div className="mb-6 text-center space-y-3">
+          <div className="flex justify-center">
+            <SamiraLogo className="h-12 w-auto" />
+          </div>
+          <div>
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-[#FAF5E8] border border-[#C9A24B]/35 px-3 py-0.5 text-[11px] font-medium text-[#795902]">
+              SAMIRA OS
+            </span>
+            <h1 className="font-display text-2xl font-medium tracking-tight text-[#0B1C30] mt-2">
+              Sign in to your workspace
+            </h1>
+          </div>
         </div>
 
         <form onSubmit={handleSubmit} className="space-y-4">
           <div>
-            <label className="block text-sm font-medium text-neutral-700 mb-1">
+            <label className="block text-xs font-medium text-[#4A5568] mb-1.5">
               Email
             </label>
             <input
@@ -57,12 +63,12 @@ export default function LoginPage() {
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               placeholder="shivam@example.com"
-              className="w-full rounded-lg border border-neutral-300 bg-white px-3 py-2 text-sm outline-none focus:border-neutral-900"
+              className="w-full rounded-2xl border border-[#E4E0EE] bg-[#F4F2F9]/50 px-3.5 py-2.5 text-sm text-[#0B1C30] outline-none focus:border-[#0051DF] focus:bg-white transition-colors"
             />
           </div>
 
           <div>
-            <label className="block text-sm font-medium text-neutral-700 mb-1">
+            <label className="block text-xs font-medium text-[#4A5568] mb-1.5">
               Password
             </label>
             <input
@@ -71,12 +77,12 @@ export default function LoginPage() {
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               placeholder="••••••••"
-              className="w-full rounded-lg border border-neutral-300 bg-white px-3 py-2 text-sm outline-none focus:border-neutral-900"
+              className="w-full rounded-2xl border border-[#E4E0EE] bg-[#F4F2F9]/50 px-3.5 py-2.5 text-sm text-[#0B1C30] outline-none focus:border-[#0051DF] focus:bg-white transition-colors"
             />
           </div>
 
           {error && (
-            <p className="text-sm text-red-600 bg-red-50 border border-red-200 rounded-lg px-3 py-2">
+            <p className="text-xs text-[#BA1A1A] bg-[#FFDAD6] border border-[#BA1A1A]/30 rounded-2xl px-3.5 py-2.5">
               {error}
             </p>
           )}
@@ -84,15 +90,15 @@ export default function LoginPage() {
           <button
             type="submit"
             disabled={loading}
-            className="w-full rounded-lg bg-[#0051DF] text-white py-2.5 text-sm font-medium hover:bg-[#0044BD] disabled:opacity-50 transition"
+            className="w-full rounded-full bg-[#0B1C30] hover:bg-[#0051DF] text-white py-3 text-sm font-medium disabled:opacity-50 transition-colors"
           >
             {loading ? "Signing in..." : "Sign in"}
           </button>
         </form>
 
-        <p className="mt-5 text-center text-sm text-neutral-500">
+        <p className="mt-5 text-center text-xs text-[#64748B]">
           New to Samira?{" "}
-          <Link href="/register" className="text-neutral-900 font-medium underline">
+          <Link href="/register" className="text-[#3B2878] font-semibold hover:underline">
             Create account
           </Link>
         </p>
