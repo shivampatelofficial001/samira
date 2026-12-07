@@ -24,6 +24,7 @@ export default function KnowledgeCenterPage() {
   const [workspace, setWorkspace] = useState<"all" | "personal" | "business">("all");
   const [search, setSearch] = useState("");
   const [loading, setLoading] = useState(true);
+  const [categoryFilter, setCategoryFilter] = useState<string>("all");
   const [error, setError] = useState<string | null>(null);
 
   const [showCreate, setShowCreate] = useState(false);
@@ -256,6 +257,30 @@ export default function KnowledgeCenterPage() {
         </div>
       </div>
 
+      {/* Category Filter */}
+      <div className="flex flex-wrap gap-1.5">
+        {[
+          { key: "all", label: "All Categories" },
+          { key: "technical", label: "Technical" },
+          { key: "business", label: "Business" },
+          { key: "project_note", label: "Project Note" },
+          { key: "reference", label: "Reference" },
+        ].map((cat) => (
+          <button
+            key={cat.key}
+            type="button"
+            onClick={() => setCategoryFilter(cat.key)}
+            className={`rounded-full px-3 py-1 text-xs font-medium border transition-colors ${
+              categoryFilter === cat.key
+                ? "bg-[#EAE6F5] border-[#3B2878]/25 text-[#3B2878]"
+                : "bg-white border-[#E4E0EE] text-[#64748B] hover:text-[#0B1C30]"
+            }`}
+          >
+            {cat.label}
+          </button>
+        ))}
+      </div>
+
       {loading ? (
         <SurfaceCard className="p-6">
           <div className="h-24 rounded-lg bg-[#F8FAFD] animate-pulse" />
@@ -268,7 +293,7 @@ export default function KnowledgeCenterPage() {
         />
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          {docs.map((doc) => (
+          {(categoryFilter === "all" ? docs : docs.filter((d) => d.category === categoryFilter)).map((doc) => (
             <SurfaceCard key={doc.id} className="p-4 space-y-2">
               <div className="flex items-start justify-between gap-2">
                 <div className="flex items-center gap-1.5">
