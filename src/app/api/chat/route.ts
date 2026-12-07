@@ -37,6 +37,7 @@ const chatRequestSchema = z.object({
   workspace: z.enum(["personal", "business"]).default("personal"),
   language: z.enum(["gu", "hi", "en"]).default("gu"),
   provider: z.enum(["cloudflare", "google", "groq", "openai"]).optional(),
+  tier: z.enum(["auto", "fast", "reasoning"]).optional(),
   agentId: z.string().optional(),
   messages: z
     .array(
@@ -63,7 +64,7 @@ export async function POST(request: Request) {
       return parsed.errorResponse;
     }
 
-    const { workspace, language, provider, agentId, messages } = parsed.data;
+    const { workspace, language, provider, tier, agentId, messages } = parsed.data;
     const latestUserMessage = messages[messages.length - 1];
 
     const brainPlan = planBrainExecution({
@@ -74,6 +75,7 @@ export async function POST(request: Request) {
       requestedAgentId: agentId as AgentId | undefined,
     });
     const plan = brainPlan.orchestration;
+    const effectiveTier = tier === "fast" || tier === "reasoning" ? tier : brainPlan.tier;
 
     if (plan.status === "blocked") {
       await recordAgentExecution({
@@ -110,7 +112,7 @@ export async function POST(request: Request) {
         { status: 429 }
       );
     }
-    const resolved = resolveAIModel(provider, brainPlan.tier);
+    const resolved = resolveAIModel(provider, effectiveTier);
 
     let conversationId = parsed.data.conversationId;
 
@@ -168,7 +170,7 @@ export async function POST(request: Request) {
         .where(eq(conversations.id, conversationId));
     }
 
-    const estimatedTokens = brainPlan.tier === "fast" ? 350 : 900;
+    const estimatedTokens = effectiveTier === "fast" ? 350 : 900;
     const reservation = await reserveDailyTokenBudget({
       userId,
       provider: resolved.provider,
@@ -353,11 +355,11 @@ export async function POST(request: Request) {
         activeResolved =
           candidate === resolved.provider
             ? resolved
-            : resolveAIModel(candidate, brainPlan.tier);
+            : resolveAIModel(candidate, effectiveTier);
         result = streamText({
       model: activeResolved.model,
       system,
-      maxOutputTokens: brainPlan.tier === "fast" ? 512 : 1536,
+      maxOutputTokens: effectiveTier === "fast" ? 512 : 1536,
       messages: messages.slice(-8).map((m, idx, arr) => ({
         role: m.role,
         content:
@@ -433,7 +435,7 @@ export async function POST(request: Request) {
         "X-Samira-Conversation-Id": conversationId,
         "X-Samira-Provider": activeResolved.provider,
         "X-Samira-Model": activeResolved.modelId,
-        "X-Samira-Brain-Tier": brainPlan.tier,
+        "X-Samira-Brain-Tier": effectiveTier,
         "X-Samira-Agent-Id": plan.agent.id,
         "X-Samira-Agent-Name": plan.agent.name,
         "X-Samira-Fallback": String(activeResolved.fallbackUsed || activeResolved.provider !== resolved.provider),

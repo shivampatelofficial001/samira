@@ -26,6 +26,7 @@ import {
 
 type LangCode = "gu" | "hi" | "en";
 type ProviderCode = "cloudflare" | "google" | "groq" | "openai";
+type BrainTierCode = "auto" | "fast" | "reasoning";
 
 interface ChatMessage {
   id: string;
@@ -77,6 +78,8 @@ export default function ChatPage() {
   const [language, setLanguage] = useState<LangCode>("en");
   const [workspace, setWorkspace] = useState<"personal" | "business">("personal");
   const [provider, setProvider] = useState<ProviderCode>("cloudflare");
+  const [brainTier, setBrainTier] = useState<BrainTierCode>("auto");
+  const [usedTier, setUsedTier] = useState<string | null>(null);
   const [availableProviders, setAvailableProviders] = useState<ProviderCode[]>([]);
   const [tokenInfo, setTokenInfo] = useState<{
     usedToday: number;
@@ -299,6 +302,7 @@ export default function ChatPage() {
             workspace,
             language,
             provider,
+            tier: brainTier,
             messages: nextHistory.map((m) => ({
               role: m.role,
               content: m.content,
@@ -315,6 +319,8 @@ export default function ChatPage() {
         if (returnedConvId) setConversationId(returnedConvId);
         const returnedAgent = res.headers.get("X-Samira-Agent-Name");
         if (returnedAgent) setActiveAgent(returnedAgent);
+        const returnedTier = res.headers.get("X-Samira-Brain-Tier");
+        if (returnedTier) setUsedTier(returnedTier);
         const usedFallback = res.headers.get("X-Samira-Fallback") === "true";
         const usedProvider = res.headers.get("X-Samira-Provider");
         if (usedFallback && usedProvider) {
@@ -471,6 +477,29 @@ export default function ChatPage() {
           <div className="inline-flex rounded-full bg-[#F4F2F9] p-1 border border-[#E4E0EE]">
             {(
               [
+                { code: "auto", label: "Auto" },
+                { code: "fast", label: "Fast" },
+                { code: "reasoning", label: "Deep" },
+              ] as const
+            ).map((t) => (
+              <button
+                key={t.code}
+                type="button"
+                onClick={() => setBrainTier(t.code)}
+                className={`rounded-full px-2.5 py-1 text-[11px] font-medium transition ${
+                  brainTier === t.code
+                    ? "bg-white text-[#0B1C30] shadow-xs"
+                    : "text-[#64748B] hover:text-[#0B1C30]"
+                }`}
+              >
+                {t.label}
+              </button>
+            ))}
+          </div>
+
+          <div className="inline-flex rounded-full bg-[#F4F2F9] p-1 border border-[#E4E0EE]">
+            {(
+              [
                 { code: "gu", label: "ગુજ" },
                 { code: "hi", label: "हिन्दी" },
                 { code: "en", label: "EN" },
@@ -604,7 +633,7 @@ export default function ChatPage() {
                           SAMIRA
                         </span>
                         <span className="text-[11px] text-[#795902] bg-[#FAF5E8] border border-[#C9A24B]/30 px-2 py-0.5 rounded-full">
-                          · {activeAgent ?? "Verified"}
+                          · {activeAgent ?? "Verified"}{usedTier ? ` (${usedTier})` : ""}
                         </span>
                       </div>
                     </div>
