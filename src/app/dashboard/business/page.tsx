@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { BookOpen, Briefcase, Layers } from "lucide-react";
 import { BusinessProjectsBoard } from "@/components/business/BusinessProjectsBoard";
+import { GitHubPulseCard } from "@/components/business/GitHubPulseCard";
 import { WorkspaceTaskBoard } from "@/components/tasks/WorkspaceTaskBoard";
 
 const serviceAreas = [
@@ -55,6 +56,7 @@ export default function BusinessWorkspacePage() {
       </div>
 
       <BusinessProjectsBoard />
+      <GitHubPulseCard />
       <WorkspaceTaskBoard workspaceType="business" />
     </div>
   );
