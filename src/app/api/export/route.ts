@@ -3,14 +3,14 @@ import { desc, eq } from "drizzle-orm";
 import { z } from "zod";
 import { auth } from "@/auth";
 import { db } from "@/db";
-import { conversations, memories, tasks } from "@/db/schema";
+import { conversations, knowledgeDocs, memories, projects, tasks } from "@/db/schema";
 import { recordAuditLog } from "@/lib/audit";
 import { parseJsonBody } from "@/lib/validation";
 
 const exportSchema = z.object({
   format: z.enum(["JSON", "Markdown", "CSV"]).default("JSON"),
   scopes: z
-    .array(z.enum(["conversations", "memories", "tasks"]))
+    .array(z.enum(["conversations", "memories", "tasks", "projects", "knowledge"]))
     .min(1),
 });
 
@@ -21,10 +21,12 @@ export async function GET() {
   }
 
   const userId = session.user.id;
-  const [convs, mems, tsks] = await Promise.all([
+  const [convs, mems, tsks, projs, docs] = await Promise.all([
     db.select({ id: conversations.id }).from(conversations).where(eq(conversations.userId, userId)),
     db.select({ id: memories.id }).from(memories).where(eq(memories.userId, userId)),
     db.select({ id: tasks.id }).from(tasks).where(eq(tasks.userId, userId)),
+    db.select({ id: projects.id }).from(projects).where(eq(projects.userId, userId)),
+    db.select({ id: knowledgeDocs.id }).from(knowledgeDocs).where(eq(knowledgeDocs.userId, userId)),
   ]);
 
   return NextResponse.json({
@@ -32,6 +34,8 @@ export async function GET() {
       conversations: convs.length,
       memories: mems.length,
       tasks: tsks.length,
+      projects: projs.length,
+      knowledge: docs.length,
     },
   });
 }
@@ -99,6 +103,36 @@ export async function POST(request: Request) {
       .orderBy(desc(tasks.createdAt));
   }
 
+  if (scopes.includes("projects")) {
+    payload.projects = await db
+      .select({
+        id: projects.id,
+        name: projects.name,
+        clientName: projects.clientName,
+        status: projects.status,
+        summary: projects.summary,
+        updatedAt: projects.updatedAt,
+      })
+      .from(projects)
+      .where(eq(projects.userId, userId))
+      .orderBy(desc(projects.updatedAt));
+  }
+
+  if (scopes.includes("knowledge")) {
+    payload.knowledge = await db
+      .select({
+        id: knowledgeDocs.id,
+        workspaceType: knowledgeDocs.workspaceType,
+        title: knowledgeDocs.title,
+        category: knowledgeDocs.category,
+        content: knowledgeDocs.content,
+        updatedAt: knowledgeDocs.updatedAt,
+      })
+      .from(knowledgeDocs)
+      .where(eq(knowledgeDocs.userId, userId))
+      .orderBy(desc(knowledgeDocs.updatedAt));
+  }
+
   await recordAuditLog({
     userId,
     action: "DATA_EXPORT",
@@ -122,6 +156,18 @@ export async function POST(request: Request) {
       lines.push("## Tasks");
       for (const t of payload.tasks as Array<{ title: string; status: string }>) {
         lines.push(`- [${t.status === "completed" ? "x" : " "}] ${t.title}`);
+      }
+    }
+    if (Array.isArray(payload.projects)) {
+      lines.push("", "## Projects");
+      for (const p of payload.projects as Array<{ name: string; status: string }>) {
+        lines.push(`- **${p.name}** (${p.status})`);
+      }
+    }
+    if (Array.isArray(payload.knowledge)) {
+      lines.push("", "## Knowledge Center");
+      for (const d of payload.knowledge as Array<{ title: string; category: string }>) {
+        lines.push(`- **${d.title}** [${d.category}]`);
       }
     }
     return new NextResponse(lines.join("\n"), {

@@ -7,7 +7,7 @@ type ExportFormat = "JSON" | "Markdown" | "CSV";
 
 export default function ExportCenterPage() {
   const [format, setFormat] = useState<ExportFormat>("JSON");
-  const [scopes, setScopes] = useState<Array<"conversations" | "memories" | "tasks">>([
+  const [scopes, setScopes] = useState<Array<"conversations" | "memories" | "tasks" | "projects" | "knowledge">>([
     "conversations",
     "memories",
   ]);
@@ -30,7 +30,7 @@ export default function ExportCenterPage() {
     };
   }, []);
 
-  function toggleScope(scope: "conversations" | "memories" | "tasks") {
+  function toggleScope(scope: "conversations" | "memories" | "tasks" | "projects" | "knowledge") {
     setScopes((prev) =>
       prev.includes(scope) ? prev.filter((s) => s !== scope) : [...prev, scope]
     );
