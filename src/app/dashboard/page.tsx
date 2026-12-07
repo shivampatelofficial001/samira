@@ -22,6 +22,7 @@ import {
   tasks,
 } from "@/db/schema";
 import { AskSamiraCard } from "@/components/dashboard/AskSamiraCard";
+import { DailyBriefingCard } from "@/components/dashboard/DailyBriefingCard";
 import { StatusBadge, SurfaceCard } from "@/components/ui/LuxuryPrimitives";
 import { checkDailyTokenBudget } from "@/lib/ai/circuit-breaker";
 import { generateDailyBriefing } from "@/lib/proactive/briefing";
@@ -209,6 +210,11 @@ async function OverviewContent() {
 
       {/* Prominent AI Interaction Area */}
       <AskSamiraCard />
+
+      <DailyBriefingCard
+        focusDigest={briefing.focusDigest}
+        recommendations={briefing.recommendations}
+      />
 
       {/* Daily Intelligence Briefing + Quick Actions */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
