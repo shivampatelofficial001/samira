@@ -65,7 +65,7 @@ const blurClassMap: Record<BlurSize, string> = {
 
 export function SmokeyBackground({
   backdropBlurAmount = "sm",
-  color = "#1E40AF",
+  color = "#3B2878",
   className = "",
 }: SmokeyBackgroundProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -241,13 +241,13 @@ export function LoginForm() {
             id="floating_email"
             value={email}
             onChange={(e) => setEmail(e.target.value)}
-            className="block py-2.5 px-0 w-full text-sm text-white bg-transparent border-0 border-b-2 border-gray-300/70 appearance-none focus:outline-none focus:ring-0 focus:border-blue-400 peer"
+            className="block py-2.5 px-0 w-full text-sm text-white bg-transparent border-0 border-b-2 border-gray-300/70 appearance-none focus:outline-none focus:ring-0 focus:border-[#C9A24B] peer"
             placeholder=" "
             required
           />
           <label
             htmlFor="floating_email"
-            className="absolute text-sm text-gray-300 duration-300 transform -translate-y-6 scale-75 top-3 -z-10 origin-[0] peer-focus:left-0 peer-focus:text-blue-300 peer-placeholder-shown:scale-100 peer-placeholder-shown:translate-y-0 peer-focus:scale-75 peer-focus:-translate-y-6"
+            className="absolute text-sm text-gray-300 duration-300 transform -translate-y-6 scale-75 top-3 -z-10 origin-[0] peer-focus:left-0 peer-focus:text-[#C9A24B] peer-placeholder-shown:scale-100 peer-placeholder-shown:translate-y-0 peer-focus:scale-75 peer-focus:-translate-y-6"
           >
             <User className="inline-block mr-2 -mt-1" size={16} />
             Email Address
@@ -260,13 +260,13 @@ export function LoginForm() {
             id="floating_password"
             value={password}
             onChange={(e) => setPassword(e.target.value)}
-            className="block py-2.5 px-0 w-full text-sm text-white bg-transparent border-0 border-b-2 border-gray-300/70 appearance-none focus:outline-none focus:ring-0 focus:border-blue-400 peer"
+            className="block py-2.5 px-0 w-full text-sm text-white bg-transparent border-0 border-b-2 border-gray-300/70 appearance-none focus:outline-none focus:ring-0 focus:border-[#C9A24B] peer"
             placeholder=" "
             required
           />
           <label
             htmlFor="floating_password"
-            className="absolute text-sm text-gray-300 duration-300 transform -translate-y-6 scale-75 top-3 -z-10 origin-[0] peer-focus:left-0 peer-focus:text-blue-300 peer-placeholder-shown:scale-100 peer-placeholder-shown:translate-y-0 peer-focus:scale-75 peer-focus:-translate-y-6"
+            className="absolute text-sm text-gray-300 duration-300 transform -translate-y-6 scale-75 top-3 -z-10 origin-[0] peer-focus:left-0 peer-focus:text-[#C9A24B] peer-placeholder-shown:scale-100 peer-placeholder-shown:translate-y-0 peer-focus:scale-75 peer-focus:-translate-y-6"
           >
             <Lock className="inline-block mr-2 -mt-1" size={16} />
             Password
@@ -282,7 +282,7 @@ export function LoginForm() {
         <button
           type="submit"
           disabled={loading}
-          className="group w-full flex items-center justify-center py-3 px-4 bg-[#0051DF] hover:bg-blue-600 rounded-full text-white font-semibold focus:outline-none focus:ring-2 focus:ring-blue-400 disabled:opacity-50 transition-all duration-300"
+          className="group w-full flex items-center justify-center py-3 px-4 bg-[#3B2878] hover:bg-[#0B1C30] border border-[#C9A24B]/40 rounded-full text-white font-semibold focus:outline-none focus:ring-2 focus:ring-[#C9A24B] disabled:opacity-50 transition-all duration-300"
         >
           <span>{loading ? "Signing In..." : "Sign In"}</span>
           <ArrowRight className="ml-2 h-4 w-4 transform group-hover:translate-x-1 transition-transform" />
@@ -293,7 +293,7 @@ export function LoginForm() {
         Don&apos;t have an account?{" "}
         <Link
           href="/register"
-          className="font-semibold text-blue-300 hover:text-blue-200 transition"
+          className="font-semibold text-[#FAF5E8] hover:text-[#C9A24B] transition"
         >
           Sign Up
         </Link>
