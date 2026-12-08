@@ -1,5 +1,11 @@
+import nodemailer from "nodemailer";
+
 export function isEmailConfigured(): boolean {
-  return Boolean(process.env.RESEND_API_KEY?.trim());
+  const hasGmail = Boolean(
+    process.env.GMAIL_USER?.trim() && process.env.GMAIL_APP_PASSWORD?.trim()
+  );
+  const hasResend = Boolean(process.env.RESEND_API_KEY?.trim());
+  return hasGmail || hasResend;
 }
 
 export async function sendTransactionalEmail(params: {
@@ -7,9 +13,41 @@ export async function sendTransactionalEmail(params: {
   subject: string;
   text: string;
 }): Promise<{ ok: boolean; id?: string; error?: string }> {
+  const gmailUser = process.env.GMAIL_USER?.trim();
+  const gmailPass = process.env.GMAIL_APP_PASSWORD?.trim();
+
+  if (gmailUser && gmailPass) {
+    try {
+      const transporter = nodemailer.createTransport({
+        service: "gmail",
+        auth: {
+          user: gmailUser,
+          pass: gmailPass.replace(/\s+/g, ""),
+        },
+      });
+
+      const info = await transporter.sendMail({
+        from: `SAMIRA <${gmailUser}>`,
+        to: params.to.trim(),
+        subject: params.subject.trim(),
+        text: params.text,
+      });
+
+      return { ok: true, id: info.messageId };
+    } catch (err) {
+      return {
+        ok: false,
+        error: err instanceof Error ? err.message : "Gmail SMTP send failed.",
+      };
+    }
+  }
+
   const apiKey = process.env.RESEND_API_KEY?.trim();
   if (!apiKey) {
-    return { ok: false, error: "RESEND_API_KEY is not configured." };
+    return {
+      ok: false,
+      error: "Configure GMAIL_USER and GMAIL_APP_PASSWORD in environment variables.",
+    };
   }
 
   const from =
