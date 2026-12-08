@@ -1,104 +1,11 @@
-"use client";
-
-import { useState } from "react";
-import { signIn } from "next-auth/react";
-import { useRouter } from "next/navigation";
-import Link from "next/link";
-import { SamiraLogo } from "@/components/shell/SamiraLogo";
+import { SmokeyBackground, LoginForm } from "@/components/ui/login-form";
 
 export default function LoginPage() {
-  const router = useRouter();
-  const [email, setEmail] = useState("");
-  const [password, setPassword] = useState("");
-  const [error, setError] = useState<string | null>(null);
-  const [loading, setLoading] = useState(false);
-
-  async function handleSubmit(e: React.FormEvent) {
-    e.preventDefault();
-    setError(null);
-    setLoading(true);
-
-    const res = await signIn("credentials", {
-      email,
-      password,
-      redirect: false,
-    });
-
-    setLoading(false);
-
-    if (res?.error) {
-      setError("Invalid email or password.");
-      return;
-    }
-
-    router.push("/dashboard");
-    router.refresh();
-  }
-
   return (
-    <main className="min-h-screen bg-[#F4F2F9] text-[#0B1C30] flex items-center justify-center px-4 py-10">
-      <div className="w-full max-w-sm bg-white border border-[#E4E0EE] rounded-[28px] p-7 shadow-[0_14px_36px_-10px_rgba(11,28,48,0.08)]">
-        <div className="mb-6 text-center space-y-3">
-          <div className="flex justify-center">
-            <SamiraLogo className="h-12 w-auto" />
-          </div>
-          <div>
-            <h1 className="font-display text-2xl font-medium tracking-tight text-[#0B1C30] mt-2">
-              Sign in to your workspace
-            </h1>
-          </div>
-        </div>
-
-        <form onSubmit={handleSubmit} className="space-y-4">
-          <div>
-            <label className="block text-xs font-medium text-[#4A5568] mb-1.5">
-              Email
-            </label>
-            <input
-              type="email"
-              required
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              placeholder="shivam@example.com"
-              className="w-full rounded-2xl border border-[#E4E0EE] bg-[#F4F2F9]/50 px-3.5 py-2.5 text-sm text-[#0B1C30] outline-none focus:border-[#0051DF] focus:bg-white transition-colors"
-            />
-          </div>
-
-          <div>
-            <label className="block text-xs font-medium text-[#4A5568] mb-1.5">
-              Password
-            </label>
-            <input
-              type="password"
-              required
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              placeholder="••••••••"
-              className="w-full rounded-2xl border border-[#E4E0EE] bg-[#F4F2F9]/50 px-3.5 py-2.5 text-sm text-[#0B1C30] outline-none focus:border-[#0051DF] focus:bg-white transition-colors"
-            />
-          </div>
-
-          {error && (
-            <p className="text-xs text-[#BA1A1A] bg-[#FFDAD6] border border-[#BA1A1A]/30 rounded-2xl px-3.5 py-2.5">
-              {error}
-            </p>
-          )}
-
-          <button
-            type="submit"
-            disabled={loading}
-            className="w-full rounded-full bg-[#0B1C30] hover:bg-[#0051DF] text-white py-3 text-sm font-medium disabled:opacity-50 transition-colors"
-          >
-            {loading ? "Signing in..." : "Sign in"}
-          </button>
-        </form>
-
-        <p className="mt-5 text-center text-xs text-[#64748B]">
-          New to Samira?{" "}
-          <Link href="/register" className="text-[#3B2878] font-semibold hover:underline">
-            Create account
-          </Link>
-        </p>
+    <main className="relative min-h-dvh w-full overflow-hidden bg-[#0B1C30]">
+      <SmokeyBackground color="#1E40AF" backdropBlurAmount="sm" />
+      <div className="relative z-10 flex items-center justify-center min-h-dvh w-full p-4">
+        <LoginForm />
       </div>
     </main>
   );
