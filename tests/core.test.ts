@@ -146,3 +146,7 @@ test("Voice engine resolves Indian locales and handles SSR safely", () => {
     workspace: "personal",
   });
 });
+
+test("Action Guardian enforces high risk for GitHub issue creation", () => {
+  assert.equal(classifyActionRisk("create_github_issue"), "high");
+});

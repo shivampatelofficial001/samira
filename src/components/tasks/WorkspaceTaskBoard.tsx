@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { CheckCircle2, Circle, Plus, Trash2 } from "lucide-react";
+import { CheckCircle2, Circle, Plus, Search, Trash2 } from "lucide-react";
 
 interface TaskItem {
   id: string;
@@ -21,6 +21,9 @@ export function WorkspaceTaskBoard({
   const [priority, setPriority] = useState<"low" | "medium" | "high">("medium");
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [searchQuery, setSearchQuery] = useState("");
+  const [priorityFilter, setPriorityFilter] = useState<"all" | "high" | "medium" | "low">("all");
+  const [statusFilter, setStatusFilter] = useState<"all" | "open" | "completed">("all");
 
   useEffect(() => {
     let active = true;
@@ -126,6 +129,53 @@ export function WorkspaceTaskBoard({
         </div>
       </form>
 
+      {!loading && tasks.length > 0 && (
+        <div className="flex flex-wrap items-center gap-2 pb-1">
+          <div className="relative flex-1 min-w-[160px]">
+            <Search className="w-3.5 h-3.5 text-[#64748B] absolute left-3 top-1/2 -translate-y-1/2" />
+            <input
+              type="text"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              placeholder="Filter tasks..."
+              className="w-full rounded-full border border-[#E4E0EE] bg-[#F4F2F9]/60 pl-8 pr-3 py-1.5 text-xs text-[#0B1C30] outline-none focus:border-[#0051DF] focus:bg-white"
+            />
+          </div>
+          <div className="flex items-center gap-1">
+            {(["all", "high", "medium", "low"] as const).map((p) => (
+              <button
+                key={p}
+                type="button"
+                onClick={() => setPriorityFilter(p)}
+                className={`rounded-full px-2.5 py-1 text-[11px] font-medium capitalize border transition-colors ${
+                  priorityFilter === p
+                    ? "bg-[#EAE6F5] border-[#3B2878]/25 text-[#3B2878]"
+                    : "bg-white border-[#E4E0EE] text-[#64748B]"
+                }`}
+              >
+                {p}
+              </button>
+            ))}
+          </div>
+          <div className="flex items-center gap-1">
+            {(["all", "open", "completed"] as const).map((st) => (
+              <button
+                key={st}
+                type="button"
+                onClick={() => setStatusFilter(st)}
+                className={`rounded-full px-2.5 py-1 text-[11px] font-medium capitalize border transition-colors ${
+                  statusFilter === st
+                    ? "bg-[#0B1C30] border-[#0B1C30] text-white"
+                    : "bg-white border-[#E4E0EE] text-[#64748B]"
+                }`}
+              >
+                {st}
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
+
       {loading ? (
         <p className="text-xs text-[#64748B]">Loading tasks...</p>
       ) : tasks.length === 0 ? (
@@ -134,7 +184,15 @@ export function WorkspaceTaskBoard({
         </p>
       ) : (
         <div className="divide-y divide-neutral-100">
-          {tasks.map((task) => {
+          {tasks
+            .filter((t) => {
+              if (priorityFilter !== "all" && t.priority !== priorityFilter) return false;
+              if (statusFilter === "open" && t.status === "completed") return false;
+              if (statusFilter === "completed" && t.status !== "completed") return false;
+              if (searchQuery.trim() && !t.title.toLowerCase().includes(searchQuery.trim().toLowerCase())) return false;
+              return true;
+            })
+            .map((task) => {
             const done = task.status === "completed";
             return (
               <div
