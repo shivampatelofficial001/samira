@@ -1,4 +1,5 @@
 import test from "node:test";
+import { createProviderHealthTracker } from "../src/lib/ai/provider-health.ts";
 import assert from "node:assert/strict";
 import { classifyActionRisk } from "../src/lib/guardian/risk.ts";
 import { getSpeechLocale, isSpeechRecognitionSupported, parseVoiceCommand } from "../src/lib/voice/engine.ts";
@@ -149,4 +150,18 @@ test("Voice engine resolves Indian locales and handles SSR safely", () => {
 
 test("Action Guardian enforces high risk for GitHub issue creation", () => {
   assert.equal(classifyActionRisk("create_github_issue"), "high");
+});
+
+test("Provider health circuit breaker opens cooldown after 3 failures and recovers", () => {
+  const tracker = createProviderHealthTracker(3, 60_000);
+  const t0 = 1_000_000;
+  assert.equal(tracker.isHealthy("cloudflare", t0), true);
+  tracker.recordFailure("cloudflare", t0);
+  tracker.recordFailure("cloudflare", t0 + 100);
+  assert.equal(tracker.isHealthy("cloudflare", t0 + 200), true);
+  tracker.recordFailure("cloudflare", t0 + 300);
+  assert.equal(tracker.isHealthy("cloudflare", t0 + 1000), false);
+  assert.equal(tracker.isHealthy("cloudflare", t0 + 61_000), true);
+  tracker.recordSuccess("cloudflare");
+  assert.equal(tracker.isHealthy("cloudflare", t0 + 61_100), true);
 });
