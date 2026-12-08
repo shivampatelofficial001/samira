@@ -8,6 +8,7 @@ import {
   History,
   Mic,
   MicOff,
+  Paperclip,
   Plus,
   Sparkles,
   Trash2,
@@ -98,6 +99,13 @@ export default function ChatPage() {
   const [autoSpeak, setAutoSpeak] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [savedTaskId, setSavedTaskId] = useState<string | null>(null);
+  const [attachment, setAttachment] = useState<{
+    name: string;
+    mediaType: string;
+    dataBase64?: string;
+    textContent?: string;
+  } | null>(null);
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
 
   const [historyOpen, setHistoryOpen] = useState(false);
   const [historyList, setHistoryList] = useState<ConversationSummary[]>([]);
@@ -293,6 +301,7 @@ export default function ChatPage() {
         { id: assistantId, role: "assistant", content: "" },
       ]);
       setInput("");
+      setAttachment(null);
       setStreaming(true);
 
       let finalAssistantText = "";
@@ -307,6 +316,7 @@ export default function ChatPage() {
             language,
             provider,
             tier: brainTier,
+            attachment: attachment ?? undefined,
             messages: nextHistory.map((m) => ({
               role: m.role,
               content: m.content,
@@ -382,9 +392,47 @@ export default function ChatPage() {
       messages,
       provider,
       streaming,
+      attachment,
       workspace,
     ]
   );
+
+  async function handleFileSelect(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    if (!file) return;
+    if (file.size > 4 * 1024 * 1024) {
+      setError("File size must be under 4 MB.");
+      return;
+    }
+    setError(null);
+    const isText =
+      file.type.startsWith("text/") ||
+      /\.(txt|md|json|csv|ts|tsx|js|jsx)$/i.test(file.name);
+
+    if (isText) {
+      const text = await file.text();
+      setAttachment({
+        name: file.name,
+        mediaType: file.type || "text/plain",
+        textContent: text.slice(0, 18000),
+      });
+      return;
+    }
+
+    const dataUrl = await new Promise<string>((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(String(reader.result ?? ""));
+      reader.onerror = () => reject(new Error("Failed to read file."));
+      reader.readAsDataURL(file);
+    });
+    const base64 = dataUrl.includes(",") ? dataUrl.split(",")[1] : dataUrl;
+    setAttachment({
+      name: file.name,
+      mediaType: file.type || "application/octet-stream",
+      dataBase64: base64,
+    });
+  }
 
   function toggleVoiceInput() {
     if (listening) {
@@ -685,6 +733,20 @@ export default function ChatPage() {
         )}
       </div>
 
+      {attachment && (
+        <div className="max-w-3xl w-full mx-auto flex items-center justify-between px-4 py-1.5 rounded-full bg-[#EAE6F5] border border-[#3B2878]/20 text-xs text-[#3B2878]">
+          <span className="truncate font-medium">📎 {attachment.name}</span>
+          <button
+            type="button"
+            onClick={() => setAttachment(null)}
+            aria-label="Remove attachment"
+            className="ml-2 hover:text-[#BA1A1A]"
+          >
+            <X className="w-3.5 h-3.5" />
+          </button>
+        </div>
+      )}
+
       {/* Floating Pill Composer */}
       <form
         onSubmit={handleSubmit}
@@ -704,6 +766,22 @@ export default function ChatPage() {
           placeholder="Ask Samira anything..."
           className="flex-1 bg-transparent py-2 text-sm text-[#0B1C30] placeholder:text-[#64748B] focus:outline-none resize-none max-h-[140px]"
         />
+
+        <input
+          ref={fileInputRef}
+          type="file"
+          accept=".pdf,.txt,.md,.json,.csv,.ts,.tsx,.js,.png,.jpg,.jpeg,.webp"
+          onChange={(e) => void handleFileSelect(e)}
+          className="hidden"
+        />
+        <button
+          type="button"
+          onClick={() => fileInputRef.current?.click()}
+          aria-label="Attach PDF, document, or image"
+          className="inline-flex items-center justify-center w-10 h-10 rounded-full bg-[#F4F2F9] text-[#4A5568] hover:text-[#3B2878] transition-colors shrink-0"
+        >
+          <Paperclip className="w-4 h-4" />
+        </button>
 
         <button
           type="button"

@@ -38,6 +38,14 @@ const chatRequestSchema = z.object({
   language: z.enum(["gu", "hi", "en"]).default("gu"),
   provider: z.enum(["cloudflare", "google", "groq", "openai"]).optional(),
   tier: z.enum(["auto", "fast", "reasoning"]).optional(),
+  attachment: z
+    .object({
+      name: z.string().min(1).max(160),
+      mediaType: z.string().min(3).max(80),
+      dataBase64: z.string().max(6_000_000).optional(),
+      textContent: z.string().max(24_000).optional(),
+    })
+    .optional(),
   agentId: z.string().optional(),
   messages: z
     .array(
@@ -64,7 +72,7 @@ export async function POST(request: Request) {
       return parsed.errorResponse;
     }
 
-    const { workspace, language, provider, tier, agentId, messages } = parsed.data;
+    const { workspace, language, provider, tier, agentId, messages, attachment } = parsed.data;
     const latestUserMessage = messages[messages.length - 1];
 
     const brainPlan = planBrainExecution({
@@ -362,13 +370,40 @@ export async function POST(request: Request) {
       model: activeResolved.model,
       system,
       maxOutputTokens: effectiveTier === "fast" ? 512 : 1536,
-      messages: messages.slice(-8).map((m, idx, arr) => ({
-        role: m.role,
-        content:
-          m.role === "assistant" && idx < arr.length - 2 && m.content.length > 450
-            ? m.content.slice(0, 450) + "..."
-            : m.content,
-      })),
+      messages: messages.slice(-8).map((m, idx, arr) => {
+        const isLastUser = idx === arr.length - 1 && m.role === "user";
+        if (isLastUser && attachment?.dataBase64) {
+          return {
+            role: "user" as const,
+            content: [
+              { type: "text" as const, text: `${m.content}
+
+[Attached File: ${attachment.name}]` },
+              {
+                type: "file" as const,
+                data: attachment.dataBase64,
+                mediaType: attachment.mediaType,
+              },
+            ],
+          };
+        }
+        if (isLastUser && attachment?.textContent) {
+          return {
+            role: "user" as const,
+            content: `${m.content}
+
+[Attached Document: ${attachment.name}]
+${attachment.textContent}`,
+          };
+        }
+        return {
+          role: m.role,
+          content:
+            m.role === "assistant" && idx < arr.length - 2 && m.content.length > 450
+              ? m.content.slice(0, 450) + "..."
+              : m.content,
+        };
+      }),
       onFinish: ({ text, usage }) => {
         after(async () => {
           if (text.trim()) {
