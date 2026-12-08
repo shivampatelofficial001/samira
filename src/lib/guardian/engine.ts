@@ -3,6 +3,7 @@ import { db } from "@/db";
 import { actionApprovals, tasks, workflowRuns } from "@/db/schema";
 import { recordAuditLog } from "@/lib/audit";
 import { isSafeGithubRepo } from "@/lib/validation";
+import { sendTransactionalEmail } from "@/lib/email/resend";
 import { executeWorkflowRun } from "@/lib/workflows/engine";
 
 import { classifyActionRisk, type RiskLevel } from "./risk";
@@ -160,6 +161,12 @@ export async function decideGuardedAction(input: {
         });
         finalExecutionStatus = ghRes.ok ? "executed" : "failed";
       }
+    } else if (claimed.actionType === "send_email") {
+      const to = String(claimed.previewPayload?.to ?? "");
+      const subject = String(claimed.previewPayload?.subject ?? "");
+      const text = String(claimed.previewPayload?.text ?? "");
+      const sent = await sendTransactionalEmail({ to, subject, text });
+      finalExecutionStatus = sent.ok ? "executed" : "failed";
     } else if (claimed.actionType === "workflow_run") {
         const workflowId = claimed.previewPayload?.workflowId;
         const runId = claimed.previewPayload?.runId;

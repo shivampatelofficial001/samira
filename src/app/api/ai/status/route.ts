@@ -33,6 +33,7 @@ export async function GET() {
     limit: budget.limit,
     remaining: budget.remaining,
     warning80: budget.warning80,
+    emailConfigured: Boolean(process.env.RESEND_API_KEY),
     breakdown,
     integrations: {
       cloudflareConfigured: Boolean(
