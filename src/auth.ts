@@ -7,6 +7,7 @@ import { db } from "@/db";
 import { auditLogs, users } from "@/db/schema";
 import { authConfig } from "@/auth.config";
 import { recordAuditLog } from "@/lib/audit";
+import { checkAtomicRateLimit, extractClientIp } from "@/lib/validation";
 
 async function isLoginThrottled(email: string): Promise<boolean> {
   try {
@@ -38,7 +39,7 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
         email: { label: "Email", type: "email" },
         password: { label: "Password", type: "password" },
       },
-      async authorize(credentials) {
+      async authorize(credentials, request) {
         const email =
           typeof credentials?.email === "string"
             ? credentials.email.trim().toLowerCase()
@@ -50,7 +51,20 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
           return null;
         }
 
-        if (await isLoginThrottled(email)) {
+        const ip = request ? extractClientIp(request) : "unknown";
+        const [emailAllowed, ipAllowed] = await Promise.all([
+          checkAtomicRateLimit({
+            key: `login:email:${email}`,
+            maxAttempts: 8,
+            windowSeconds: 15 * 60,
+          }),
+          checkAtomicRateLimit({
+            key: `login:ip:${ip}`,
+            maxAttempts: 20,
+            windowSeconds: 15 * 60,
+          }),
+        ]);
+        if (!emailAllowed || !ipAllowed || (await isLoginThrottled(email))) {
           await recordAuditLog({
             action: "AUTH_LOGIN_THROTTLED",
             resource: "auth:credentials",

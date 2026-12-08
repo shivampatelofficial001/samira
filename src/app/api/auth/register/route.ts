@@ -109,39 +109,48 @@ export async function POST(request: Request) {
 
     const passwordHash = await bcrypt.hash(password, 12);
 
-    const [createdUser] = await db
-      .insert(users)
-      .values({
-        name,
-        email,
-        passwordHash,
-        role: totalUsers === 0 ? "owner" : "user",
-        preferredLanguage: "gu",
-      })
-      .returning({
-        id: users.id,
-        name: users.name,
-        email: users.email,
-      });
+    const assignedRole = totalUsers === 0 ? "owner" : "user";
+    const newUserId = crypto.randomUUID();
+    let createdUser: { id: string; name: string | null; email: string } | undefined;
 
     try {
-      await db.insert(workspaces).values([
-        {
-          userId: createdUser.id,
-          name: "Personal Workspace",
-          type: "personal",
-          description: "Personal tasks, reminders, and private notes.",
-        },
-        {
-          userId: createdUser.id,
-          name: "Alphabet Infosystems",
-          type: "business",
-          description: "Business operations, client projects, and software workflows.",
-        },
-      ]);
-    } catch (wsError) {
-      await db.delete(users).where(eq(users.id, createdUser.id));
-      throw wsError;
+      const cteResult = await db.execute(sql`
+        WITH ins_user AS (
+          INSERT INTO "users" ("id", "name", "email", "password_hash", "role", "preferred_language")
+          VALUES (${newUserId}, ${name}, ${email}, ${passwordHash}, ${assignedRole}, 'gu')
+          RETURNING "id", "name", "email"
+        ),
+        ins_ws AS (
+          INSERT INTO "workspaces" ("user_id", "name", "type", "description")
+          SELECT "id", v.name, v.type, v.description
+          FROM ins_user,
+          (VALUES
+            ('Personal Workspace', 'personal', 'Personal tasks, reminders, and private notes.'),
+            ('Alphabet Infosystems', 'business', 'Business operations, client projects, and software workflows.')
+          ) AS v(name, type, description)
+        )
+        SELECT "id", "name", "email" FROM ins_user
+      `);
+      const row = cteResult.rows?.[0] as
+        | { id: string; name: string | null; email: string }
+        | undefined;
+      createdUser = row;
+    } catch (dbErr) {
+      const msg = dbErr instanceof Error ? dbErr.message : "";
+      if (msg.includes("idx_users_single_owner") || msg.includes("duplicate")) {
+        return NextResponse.json(
+          { error: "Registration is invite-only." },
+          { status: 403 }
+        );
+      }
+      throw dbErr;
+    }
+
+    if (!createdUser) {
+      return NextResponse.json(
+        { error: "Unable to complete registration." },
+        { status: 500 }
+      );
     }
 
     await recordAuditLog({
