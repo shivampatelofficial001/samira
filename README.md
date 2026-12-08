@@ -19,3 +19,7 @@ SAMIRA is a security-first, multilingual (Gujarati, Hindi, English) Personal and
    - `npm run typecheck`
    - `npm run lint`
    - `npm run build`
+
+
+### Database Migrations
+Run migrations in order (`0000_initial_schema.sql`, `0001_samira_v2_reliability.sql`, `0002_phase1_hardening.sql`) via `npx drizzle-kit migrate` or `npx drizzle-kit push`.

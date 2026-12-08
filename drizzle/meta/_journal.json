@@ -5,8 +5,22 @@
     {
       "idx": 0,
       "version": "7",
+      "when": 1733470000000,
+      "tag": "0000_initial_schema",
+      "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
       "when": 1733480000000,
       "tag": "0001_samira_v2_reliability",
+      "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1733500000000,
+      "tag": "0002_phase1_hardening",
       "breakpoints": true
     }
   ]

@@ -372,6 +372,7 @@ export default function ChatPage() {
     [
       applyStatus,
       autoSpeak,
+      brainTier,
       conversationId,
       language,
       messages,

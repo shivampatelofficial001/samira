@@ -2,6 +2,7 @@ import { and, eq } from "drizzle-orm";
 import { db } from "@/db";
 import { actionApprovals, tasks, workflowRuns } from "@/db/schema";
 import { recordAuditLog } from "@/lib/audit";
+import { isSafeGithubRepo } from "@/lib/validation";
 import { executeWorkflowRun } from "@/lib/workflows/engine";
 
 import { classifyActionRisk, type RiskLevel } from "./risk";
@@ -15,6 +16,12 @@ export async function proposeGuardedAction(input: {
   previewPayload: Record<string, unknown>;
   rollbackData?: Record<string, unknown>;
 }) {
+  if (input.actionType === "create_github_issue") {
+    const repo = String(input.previewPayload?.repo ?? "");
+    if (!isSafeGithubRepo(repo)) {
+      throw new Error("Invalid GitHub repository format.");
+    }
+  }
   const riskLevel = classifyActionRisk(input.actionType);
 
   const [created] = await db
@@ -134,10 +141,13 @@ export async function decideGuardedAction(input: {
       const issueTitle = String(claimed.previewPayload?.title ?? claimed.title);
       const issueBody = String(claimed.previewPayload?.body ?? "");
       const ghToken = process.env.GITHUB_TOKEN;
-      if (!ghToken || !repo.includes("/")) {
+      if (!ghToken || !isSafeGithubRepo(repo)) {
         finalExecutionStatus = "failed";
       } else {
-        const ghRes = await fetch(`https://api.github.com/repos/${repo}/issues`, {
+        const [owner, repoSlug] = repo.split("/");
+        const ghRes = await fetch(
+          `https://api.github.com/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repoSlug)}/issues`,
+          {
           method: "POST",
           headers: {
             Accept: "application/vnd.github+json",

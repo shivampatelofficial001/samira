@@ -5,7 +5,7 @@ import { auth } from "@/auth";
 import { db } from "@/db";
 import { actionApprovals } from "@/db/schema";
 import { proposeGuardedAction } from "@/lib/guardian/engine";
-import { parseJsonBody } from "@/lib/validation";
+import { isSafeGithubRepo, parseJsonBody } from "@/lib/validation";
 
 const proposeSchema = z.object({
   workspaceType: z.enum(["personal", "business"]).default("business"),
@@ -39,6 +39,16 @@ export async function POST(request: Request) {
   const parsed = await parseJsonBody(request, proposeSchema);
   if ("errorResponse" in parsed) {
     return parsed.errorResponse;
+  }
+
+  if (parsed.data.actionType === "create_github_issue") {
+    const repo = String(parsed.data.previewPayload?.repo ?? "");
+    if (!isSafeGithubRepo(repo)) {
+      return NextResponse.json(
+        { error: "Invalid GitHub repository format (expected owner/repo)." },
+        { status: 400 }
+      );
+    }
   }
 
   const created = await proposeGuardedAction({
