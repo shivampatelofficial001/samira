@@ -170,7 +170,9 @@ export async function POST(request: Request) {
         .where(eq(conversations.id, conversationId));
     }
 
-    const estimatedTokens = effectiveTier === "fast" ? 350 : 900;
+    const totalInputChars = messages.slice(-8).reduce((sum, m) => sum + m.content.length, 0);
+    const maxReservedOut = effectiveTier === "fast" ? 1024 : 1536;
+    const estimatedTokens = Math.min(25_000, Math.ceil(totalInputChars / 3) + 600 + maxReservedOut);
     const reservation = await reserveDailyTokenBudget({
       userId,
       provider: resolved.provider,

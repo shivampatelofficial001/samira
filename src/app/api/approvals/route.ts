@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { desc, eq } from "drizzle-orm";
+import { and, desc, eq, lt } from "drizzle-orm";
 import { z } from "zod";
 import { auth } from "@/auth";
 import { db } from "@/db";
@@ -19,6 +19,18 @@ export async function GET() {
   if (!session?.user?.id) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
+
+  const staleCutoff = new Date(Date.now() - 5 * 60_000);
+  await db
+    .update(actionApprovals)
+    .set({ executionStatus: "failed" })
+    .where(
+      and(
+        eq(actionApprovals.userId, session.user.id),
+        eq(actionApprovals.executionStatus, "executing"),
+        lt(actionApprovals.executionStartedAt, staleCutoff)
+      )
+    );
 
   const rows = await db
     .select()
