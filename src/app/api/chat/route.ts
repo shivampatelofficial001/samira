@@ -42,7 +42,7 @@ const chatRequestSchema = z.object({
     .object({
       name: z.string().min(1).max(160),
       mediaType: z.string().min(3).max(80),
-      dataBase64: z.string().max(6_000_000).optional(),
+      dataBase64: z.string().max(36_000_000).optional(),
       textContent: z.string().max(24_000).optional(),
     })
     .optional(),

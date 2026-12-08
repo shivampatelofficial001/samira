@@ -401,8 +401,8 @@ export default function ChatPage() {
     const file = e.target.files?.[0];
     e.target.value = "";
     if (!file) return;
-    if (file.size > 4 * 1024 * 1024) {
-      setError("File size must be under 4 MB.");
+    if (file.size > 25 * 1024 * 1024) {
+      setError("File size must be under 25 MB.");
       return;
     }
     setError(null);
@@ -805,6 +805,9 @@ export default function ChatPage() {
           <ArrowUp className="w-3.5 h-3.5" />
         </button>
       </form>
+      <p className="text-center text-[11px] text-[#64748B] -mt-2 md:-mt-3">
+        Supports PDF, Docs &amp; Images up to 25 MB
+      </p>
 
       {/* Archive / History Drawer */}
       {historyOpen && (
