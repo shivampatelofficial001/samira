@@ -4,7 +4,7 @@ import { db } from "@/db";
 import { memories } from "@/db/schema";
 import { recordAuditLog } from "@/lib/audit";
 import { resolveAIModel, type AIProviderName } from "@/lib/ai/provider";
-import { checkDailyTokenBudget, recordAIUsage } from "@/lib/ai/circuit-breaker";
+import { finalizeTokenReservation, reserveDailyTokenBudget } from "@/lib/ai/circuit-breaker";
 import { escapeIlikePattern } from "@/lib/validation";
 import { generateEmbedding } from "./embeddings";
 
@@ -189,13 +189,22 @@ export async function extractAndSaveImportantMemory(params: {
     return;
   }
 
+  let reservationId: string | undefined;
+  let finalized = false;
+
   try {
-    const budget = await checkDailyTokenBudget(params.userId);
-    if (!budget.allowed || budget.usedToday >= budget.limit * 0.95) {
+    const resolved = resolveAIModel(params.provider, "fast");
+    const reservation = await reserveDailyTokenBudget({
+      userId: params.userId,
+      provider: resolved.provider,
+      model: resolved.modelId,
+      estimatedTokens: 320,
+    });
+    if (!reservation.allowed || !reservation.reservationId) {
       return;
     }
+    reservationId = reservation.reservationId;
 
-    const resolved = resolveAIModel(params.provider, "fast");
     const { text, usage } = await generateText({
       model: resolved.model,
       maxOutputTokens: 120,
@@ -206,14 +215,13 @@ export async function extractAndSaveImportantMemory(params: {
 
     const pTok = usage?.inputTokens ?? 0;
     const cTok = usage?.outputTokens ?? 0;
-    await recordAIUsage({
-      userId: params.userId,
-      provider: resolved.provider,
-      model: resolved.modelId,
+    await finalizeTokenReservation({
+      reservationId,
       promptTokens: pTok,
       completionTokens: cTok,
       totalTokens: usage?.totalTokens ?? pTok + cTok,
     });
+    finalized = true;
 
     const jsonMatch = text.match(/\{[\s\S]*\}/);
     if (!jsonMatch) return;
@@ -250,6 +258,14 @@ export async function extractAndSaveImportantMemory(params: {
       });
     }
   } catch (error) {
+    if (reservationId && !finalized) {
+      await finalizeTokenReservation({
+        reservationId,
+        promptTokens: 0,
+        completionTokens: 0,
+        totalTokens: 0,
+      }).catch(() => {});
+    }
     console.error("[MemoryExtract] Skipped extraction:", error);
   }
 }
