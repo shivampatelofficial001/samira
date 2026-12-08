@@ -1,7 +1,8 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { GitBranch, GitCommit, RefreshCw } from "lucide-react";
+import Link from "next/link";
+import { GitBranch, GitCommit, Plus, RefreshCw } from "lucide-react";
 
 interface RepoPulse {
   repo: {
@@ -25,6 +26,12 @@ export function GitHubPulseCard() {
   const [data, setData] = useState<RepoPulse | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
+
+  const [issueOpen, setIssueOpen] = useState(false);
+  const [issueTitle, setIssueTitle] = useState("");
+  const [issueBody, setIssueBody] = useState("");
+  const [queuing, setQueuing] = useState(false);
+  const [queuedMsg, setQueuedMsg] = useState<string | null>(null);
 
   const loadRepo = useCallback(async (target: string) => {
     const clean = target.trim();
@@ -79,6 +86,35 @@ export function GitHubPulseCard() {
     };
   }, []);
 
+  async function handleProposeIssue(e: React.FormEvent) {
+    e.preventDefault();
+    if (!issueTitle.trim() || queuing) return;
+    setQueuing(true);
+    setQueuedMsg(null);
+    try {
+      const res = await fetch("/api/github/repo", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          repo: repoName.trim(),
+          title: issueTitle.trim(),
+          body: issueBody.trim(),
+        }),
+      });
+      const json = await res.json();
+      if (res.ok) {
+        setIssueTitle("");
+        setIssueBody("");
+        setIssueOpen(false);
+        setQueuedMsg(json?.message ?? "Queued in Action Guardian.");
+      } else {
+        setError(json?.error ?? "Failed to queue issue.");
+      }
+    } finally {
+      setQueuing(false);
+    }
+  }
+
   return (
     <section
       aria-label="GitHub Repo Pulse"
@@ -94,7 +130,7 @@ export function GitHubPulseCard() {
               GitHub Repository Pulse
             </h2>
             <p className="text-xs text-[#64748B]">
-              Live branch and recent commits for Alphabet Infosystems repos
+              Live branch, commits, and Guardian-approved issues
             </p>
           </div>
         </div>
@@ -145,8 +181,64 @@ export function GitHubPulseCard() {
             <RefreshCw className={`w-3 h-3 ${loading ? "animate-spin" : ""}`} />
             <span>Sync</span>
           </button>
+          <button
+            type="button"
+            onClick={() => setIssueOpen((v) => !v)}
+            className="inline-flex items-center gap-1 rounded-full bg-[#EAE6F5] hover:opacity-90 text-[#3B2878] px-3 py-1.5 text-xs font-medium transition-opacity"
+          >
+            <Plus className="w-3.5 h-3.5" />
+            <span>Issue</span>
+          </button>
         </form>
       </header>
+
+      {queuedMsg && (
+        <div className="rounded-2xl bg-[#FAF5E8] border border-[#C9A24B]/35 px-4 py-2.5 text-xs text-[#795902] flex items-center justify-between gap-2">
+          <span>{queuedMsg}</span>
+          <Link href="/dashboard/notifications" className="font-semibold underline">
+            Review in Guardian
+          </Link>
+        </div>
+      )}
+
+      {issueOpen && (
+        <form
+          onSubmit={handleProposeIssue}
+          className="rounded-2xl bg-[#F4F2F9]/80 border border-[#E4E0EE] p-4 space-y-2.5"
+        >
+          <input
+            type="text"
+            required
+            value={issueTitle}
+            onChange={(e) => setIssueTitle(e.target.value)}
+            placeholder={`Issue title for ${repoName}`}
+            className="w-full rounded-xl border border-[#E4E0EE] bg-white px-3 py-2 text-xs text-[#0B1C30] outline-none focus:border-[#0051DF]"
+          />
+          <textarea
+            rows={2}
+            value={issueBody}
+            onChange={(e) => setIssueBody(e.target.value)}
+            placeholder="Optional description..."
+            className="w-full rounded-xl border border-[#E4E0EE] bg-white px-3 py-2 text-xs text-[#0B1C30] outline-none focus:border-[#0051DF]"
+          />
+          <div className="flex justify-end gap-2">
+            <button
+              type="button"
+              onClick={() => setIssueOpen(false)}
+              className="rounded-full px-3 py-1.5 text-xs text-[#64748B]"
+            >
+              Cancel
+            </button>
+            <button
+              type="submit"
+              disabled={queuing}
+              className="rounded-full bg-[#0051DF] text-white px-4 py-1.5 text-xs font-medium disabled:opacity-50"
+            >
+              {queuing ? "Queuing..." : "Queue via Guardian"}
+            </button>
+          </div>
+        </form>
+      )}
 
       {error && (
         <div className="rounded-2xl bg-[#FAF5E8] border border-[#C9A24B]/35 px-4 py-2.5 text-xs text-[#795902]">

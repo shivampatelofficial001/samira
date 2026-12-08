@@ -129,7 +129,28 @@ export async function decideGuardedAction(input: {
           status: "pending",
         });
         finalExecutionStatus = "executed";
-      } else if (claimed.actionType === "workflow_run") {
+      } else if (claimed.actionType === "create_github_issue") {
+      const repo = String(claimed.previewPayload?.repo ?? "");
+      const issueTitle = String(claimed.previewPayload?.title ?? claimed.title);
+      const issueBody = String(claimed.previewPayload?.body ?? "");
+      const ghToken = process.env.GITHUB_TOKEN;
+      if (!ghToken || !repo.includes("/")) {
+        finalExecutionStatus = "failed";
+      } else {
+        const ghRes = await fetch(`https://api.github.com/repos/${repo}/issues`, {
+          method: "POST",
+          headers: {
+            Accept: "application/vnd.github+json",
+            Authorization: `Bearer ${ghToken}`,
+            "User-Agent": "Samira-AI-OS",
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({ title: issueTitle, body: issueBody }),
+          signal: AbortSignal.timeout(8000),
+        });
+        finalExecutionStatus = ghRes.ok ? "executed" : "failed";
+      }
+    } else if (claimed.actionType === "workflow_run") {
         const workflowId = claimed.previewPayload?.workflowId;
         const runId = claimed.previewPayload?.runId;
         if (typeof workflowId === "string" && typeof runId === "string") {
