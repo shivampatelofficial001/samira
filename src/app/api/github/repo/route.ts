@@ -2,7 +2,8 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { auth } from "@/auth";
 import { proposeGuardedAction } from "@/lib/guardian/engine";
-import { isSafeGithubRepo, parseJsonBody } from "@/lib/validation";
+import { isOwnerSession, isSafeGithubRepo, parseJsonBody } from "@/lib/validation";
+
 
 const createIssueSchema = z.object({
   repo: z.string().trim().min(3).max(120),
@@ -14,6 +15,9 @@ export async function GET(request: Request) {
   const session = await auth();
   if (!session?.user?.id) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
+  if (!isOwnerSession(session)) {
+    return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }
 
   const { searchParams } = new URL(request.url);
@@ -123,6 +127,9 @@ export async function POST(request: Request) {
   const session = await auth();
   if (!session?.user?.id) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
+  if (!isOwnerSession(session)) {
+    return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }
 
   const parsed = await parseJsonBody(request, createIssueSchema);

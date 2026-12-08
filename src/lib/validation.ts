@@ -139,3 +139,9 @@ export async function checkAtomicRateLimit(params: {
     return false;
   }
 }
+
+export function isOwnerSession(
+  session: { user?: { role?: string | null } } | null | undefined
+): boolean {
+  return session?.user?.role === "owner";
+}

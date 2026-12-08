@@ -14,6 +14,12 @@ const exportSchema = z.object({
     .min(1),
 });
 
+function sanitizeCsvCell(value: unknown): string {
+  const s = String(value ?? "").replace(/\r?\n/g, " ");
+  const safe = /^[=+\-@\t\r]/.test(s) ? `'${s}` : s;
+  return `"${safe}"`;
+}
+
 export async function GET() {
   const session = await auth();
   if (!session?.user?.id) {
@@ -181,10 +187,10 @@ export async function POST(request: Request) {
   if (format === "CSV") {
     const rows = ["type,workspace,title,status_or_category"];
     for (const m of (payload.memories as Array<{ workspaceType: string; title: string; category: string }>) ?? []) {
-      rows.push(`memory,${m.workspaceType},"${m.title.replace(/"/g, '""')}",${m.category}`);
+      rows.push(`memory,${m.workspaceType},"${m.title}",${m.category}`);
     }
     for (const t of (payload.tasks as Array<{ workspaceType: string; title: string; status: string }>) ?? []) {
-      rows.push(`task,${t.workspaceType},"${t.title.replace(/"/g, '""')}",${t.status}`);
+      rows.push(`task,${t.workspaceType},"${t.title}",${t.status}`);
     }
     return new NextResponse(rows.join("\n"), {
       headers: {
