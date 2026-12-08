@@ -1,9 +1,7 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { auth } from "@/auth";
-import { db } from "@/db";
-import { actionApprovals } from "@/db/schema";
-import { recordAuditLog } from "@/lib/audit";
+import { proposeGuardedAction } from "@/lib/guardian/engine";
 import { isSafeGithubRepo, parseJsonBody } from "@/lib/validation";
 
 const createIssueSchema = z.object({
@@ -140,36 +138,17 @@ export async function POST(request: Request) {
     );
   }
 
-  const [approval] = await db
-    .insert(actionApprovals)
-    .values({
-      userId: session.user.id,
-      workspaceType: "business",
-      actionType: "create_github_issue",
-      title: `Create GitHub Issue in ${repo}: ${title}`,
-      riskLevel: "high",
-      previewPayload: {
-        repo,
-        title,
-        body: body ?? "",
-      },
-      approvalStatus: "pending",
-      executionStatus: "queued",
-    })
-    .returning({ id: actionApprovals.id });
-
-  await recordAuditLog({
+  const created = await proposeGuardedAction({
     userId: session.user.id,
     workspaceType: "business",
-    action: "GUARDIAN_QUEUE",
-    resource: `github:${repo}`,
-    status: "success",
-    metadata: { actionType: "create_github_issue", approvalId: approval.id },
+    actionType: "create_github_issue",
+    title: `Create GitHub Issue in ${repo}: ${title}`,
+    previewPayload: { repo, title, body: body ?? "" },
   });
 
   return NextResponse.json({
     queued: true,
-    approvalId: approval.id,
+    approvalId: created.id,
     message: "Queued in Action Guardian for your approval.",
   });
 }
