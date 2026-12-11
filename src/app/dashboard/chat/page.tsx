@@ -401,8 +401,13 @@ export default function ChatPage() {
     const file = e.target.files?.[0];
     e.target.value = "";
     if (!file) return;
+    const isBinary = !(file.type.startsWith("text/") || /\.(txt|md|json|csv|ts|tsx|js|jsx)$/i.test(file.name));
+    if (isBinary && file.size > 3 * 1024 * 1024) {
+      setError("PDF & Image files must be under 3 MB.");
+      return;
+    }
     if (file.size > 25 * 1024 * 1024) {
-      setError("File size must be under 25 MB.");
+      setError("Text document size must be under 25 MB.");
       return;
     }
     setError(null);
@@ -806,7 +811,7 @@ export default function ChatPage() {
         </button>
       </form>
       <p className="text-center text-[11px] text-[#64748B] -mt-2 md:-mt-3">
-        Supports PDF, Docs &amp; Images up to 25 MB
+        Text Docs up to 25 MB · PDF &amp; Images up to 3 MB
       </p>
 
       {/* Archive / History Drawer */}

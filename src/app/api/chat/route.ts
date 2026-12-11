@@ -42,7 +42,7 @@ const chatRequestSchema = z.object({
     .object({
       name: z.string().min(1).max(160),
       mediaType: z.string().min(3).max(80),
-      dataBase64: z.string().max(36_000_000).optional(),
+      dataBase64: z.string().max(4_500_000).optional(),
       textContent: z.string().max(24_000).optional(),
     })
     .optional(),
@@ -67,7 +67,14 @@ export async function POST(request: Request) {
     }
 
     const userId = session.user.id;
-    const parsed = await parseJsonBody(request, chatRequestSchema);
+    const contentLen = Number(request.headers.get("content-length") ?? "0");
+  if (Number.isFinite(contentLen) && contentLen > 4_800_000) {
+    return NextResponse.json(
+      { error: "Payload Too Large. Keep binary attachments under 3 MB." },
+      { status: 413 }
+    );
+  }
+  const parsed = await parseJsonBody(request, chatRequestSchema);
     if ("errorResponse" in parsed) {
       return parsed.errorResponse;
     }

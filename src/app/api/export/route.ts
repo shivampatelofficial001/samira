@@ -151,6 +151,13 @@ export async function POST(request: Request) {
 
   if (format === "Markdown") {
     const lines = [`# SAMIRA Workspace Export (${dateTag})`, ""];
+    if (Array.isArray(payload.conversations)) {
+      lines.push("## Conversations");
+      for (const c of payload.conversations as Array<{ title: string; workspaceType: string }>) {
+        lines.push(`- **${c.title}** (${c.workspaceType})`);
+      }
+      lines.push("");
+    }
     if (Array.isArray(payload.memories)) {
       lines.push("## Memory Center");
       for (const m of payload.memories as Array<{ title: string; content: string }>) {
@@ -163,15 +170,17 @@ export async function POST(request: Request) {
       for (const t of payload.tasks as Array<{ title: string; status: string }>) {
         lines.push(`- [${t.status === "completed" ? "x" : " "}] ${t.title}`);
       }
+      lines.push("");
     }
     if (Array.isArray(payload.projects)) {
-      lines.push("", "## Projects");
+      lines.push("## Projects");
       for (const p of payload.projects as Array<{ name: string; status: string }>) {
         lines.push(`- **${p.name}** (${p.status})`);
       }
+      lines.push("");
     }
     if (Array.isArray(payload.knowledge)) {
-      lines.push("", "## Knowledge Center");
+      lines.push("## Knowledge Center");
       for (const d of payload.knowledge as Array<{ title: string; category: string }>) {
         lines.push(`- **${d.title}** [${d.category}]`);
       }
@@ -185,12 +194,56 @@ export async function POST(request: Request) {
   }
 
   if (format === "CSV") {
-    const rows = ["type,workspace,title,status_or_category"];
-    for (const m of (payload.memories as Array<{ workspaceType: string; title: string; category: string }>) ?? []) {
-      rows.push(`memory,${m.workspaceType},"${m.title}",${m.category}`);
+    const rows = ["type,workspace,title,detail"];
+    if (Array.isArray(payload.conversations)) {
+      for (const c of payload.conversations as Array<{ workspaceType: string; title: string; language: string }>) {
+        rows.push([
+          sanitizeCsvCell("conversation"),
+          sanitizeCsvCell(c.workspaceType),
+          sanitizeCsvCell(c.title),
+          sanitizeCsvCell(c.language),
+        ].join(","));
+      }
     }
-    for (const t of (payload.tasks as Array<{ workspaceType: string; title: string; status: string }>) ?? []) {
-      rows.push(`task,${t.workspaceType},"${t.title}",${t.status}`);
+    if (Array.isArray(payload.memories)) {
+      for (const m of payload.memories as Array<{ workspaceType: string; title: string; category: string }>) {
+        rows.push([
+          sanitizeCsvCell("memory"),
+          sanitizeCsvCell(m.workspaceType),
+          sanitizeCsvCell(m.title),
+          sanitizeCsvCell(m.category),
+        ].join(","));
+      }
+    }
+    if (Array.isArray(payload.tasks)) {
+      for (const t of payload.tasks as Array<{ workspaceType: string; title: string; status: string }>) {
+        rows.push([
+          sanitizeCsvCell("task"),
+          sanitizeCsvCell(t.workspaceType),
+          sanitizeCsvCell(t.title),
+          sanitizeCsvCell(t.status),
+        ].join(","));
+      }
+    }
+    if (Array.isArray(payload.projects)) {
+      for (const p of payload.projects as Array<{ name: string; status: string }>) {
+        rows.push([
+          sanitizeCsvCell("project"),
+          sanitizeCsvCell("business"),
+          sanitizeCsvCell(p.name),
+          sanitizeCsvCell(p.status),
+        ].join(","));
+      }
+    }
+    if (Array.isArray(payload.knowledge)) {
+      for (const d of payload.knowledge as Array<{ workspaceType: string; title: string; category: string }>) {
+        rows.push([
+          sanitizeCsvCell("knowledge"),
+          sanitizeCsvCell(d.workspaceType),
+          sanitizeCsvCell(d.title),
+          sanitizeCsvCell(d.category),
+        ].join(","));
+      }
     }
     return new NextResponse(rows.join("\n"), {
       headers: {
