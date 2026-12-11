@@ -23,3 +23,22 @@ jobs:
         env:
           AUTH_SECRET: ci-build-placeholder-secret-32-chars
           DATABASE_URL: postgresql://user:pass@localhost:5432/samira
+      - name: Dependency security audit
+        run: npm audit --omit=dev --audit-level=high
+      - name: Verify API route auth guards
+        run: |
+          python3 - << 'PY'
+          import pathlib, sys
+          missing = []
+          for p in pathlib.Path("src/app/api").rglob("route.ts"):
+              s = str(p)
+              if "/api/auth/" in s or "/api/health/" in s:
+                  continue
+              txt = p.read_text()
+              if "auth(" not in txt and "isOwnerSession(" not in txt:
+                  missing.append(s)
+          if missing:
+              print("Unauthenticated API routes:", missing)
+              sys.exit(1)
+          print("All protected API routes verified.")
+          PY

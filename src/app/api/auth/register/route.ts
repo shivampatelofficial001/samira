@@ -14,7 +14,7 @@ import {
 const registerSchema = z.object({
   name: z.string().trim().min(2).max(100),
   email: z.string().trim().toLowerCase().email().max(160),
-  password: z.string().min(8).max(128),
+  password: z.string().min(12).max(128),
 });
 
 function isEmailAllowedForSignup(email: string, existingUserCount: number): boolean {

@@ -89,12 +89,12 @@ export default function RegisterPage() {
 
           <div>
             <label className="block text-xs font-medium text-[#4A5568] mb-1.5">
-              Password (min 8 chars)
+              Password (min 12 chars)
             </label>
             <input
               type="password"
               required
-              minLength={8}
+              minLength={12}
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               placeholder="••••••••"
