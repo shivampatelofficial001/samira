@@ -271,7 +271,7 @@ export async function POST(request: Request) {
               githubRepo: projects.githubRepo,
             })
             .from(projects)
-            .where(eq(projects.userId, userId))
+            .where(and(eq(projects.userId, userId), eq(projects.workspaceType, workspace)))
             .orderBy(desc(projects.updatedAt))
             .limit(5)
         : Promise.resolve([]),

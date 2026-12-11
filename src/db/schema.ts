@@ -265,6 +265,7 @@ export const projects = pgTable("projects", {
   userId: text("user_id")
     .notNull()
     .references(() => users.id, { onDelete: "cascade" }),
+  workspaceType: text("workspace_type").notNull().default("business"),
   name: text("name").notNull(),
   serviceLine: text("service_line").notNull().default("SaaS Products"),
   clientName: text("client_name"),

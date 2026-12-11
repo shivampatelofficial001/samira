@@ -35,10 +35,14 @@ jobs:
               if "/api/auth/" in s or "/api/health/" in s:
                   continue
               txt = p.read_text()
-              if "auth(" not in txt and "isOwnerSession(" not in txt:
+              if "auth(" not in txt and "isOwnerSession(" not in txt and "requireSession(" not in txt:
                   missing.append(s)
           if missing:
               print("Unauthenticated API routes:", missing)
               sys.exit(1)
           print("All protected API routes verified.")
           PY
+      - name: Secret scanning (gitleaks)
+        uses: gitleaks/gitleaks-action@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
