@@ -21,6 +21,20 @@ export function isSpeechSynthesisSupported(): boolean {
 }
 
 let activeSpeechRun = 0;
+let activeAudio: HTMLAudioElement | null = null;
+let activeAudioUrl: string | null = null;
+
+function cleanupActiveAudio(): void {
+  if (activeAudio) {
+    activeAudio.pause();
+    activeAudio.src = "";
+    activeAudio = null;
+  }
+  if (activeAudioUrl) {
+    URL.revokeObjectURL(activeAudioUrl);
+    activeAudioUrl = null;
+  }
+}
 
 function cleanTextForSpeech(raw: string): string {
   return raw
@@ -123,16 +137,47 @@ function pickBestFemaleVoice(
 }
 
 export function speakText(text: string, lang: VoiceLang): void {
-  if (!isSpeechSynthesisSupported() || !text.trim()) return;
+  if (typeof window === "undefined" || !text.trim()) return;
   const cleaned = cleanTextForSpeech(text);
   if (!cleaned) return;
 
   const runId = ++activeSpeechRun;
-  window.speechSynthesis.cancel();
-  const locale = getSpeechLocale(lang);
-  const chunks = splitIntoSpeechChunks(cleaned);
+  cleanupActiveAudio();
+  if (isSpeechSynthesisSupported()) {
+    window.speechSynthesis.cancel();
+  }
 
   void (async () => {
+    try {
+      const res = await fetch("/api/voice/speak", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ text: cleaned.slice(0, 2000), lang }),
+      });
+      if (runId !== activeSpeechRun) return;
+      if (res.ok && res.headers.get("content-type")?.includes("audio")) {
+        const blob = await res.blob();
+        if (runId !== activeSpeechRun) return;
+        const url = URL.createObjectURL(blob);
+        const audio = new Audio(url);
+        activeAudio = audio;
+        activeAudioUrl = url;
+        audio.onended = () => {
+          if (activeAudio === audio) cleanupActiveAudio();
+        };
+        audio.onerror = () => {
+          if (activeAudio === audio) cleanupActiveAudio();
+        };
+        await audio.play();
+        return;
+      }
+    } catch {
+      // Fall back to browser speech synthesis below
+    }
+
+    if (runId !== activeSpeechRun || !isSpeechSynthesisSupported()) return;
+    const locale = getSpeechLocale(lang);
+    const chunks = splitIntoSpeechChunks(cleaned);
     const voices = await loadSpeechVoices();
     if (runId !== activeSpeechRun) return;
     const preferredVoice = pickBestFemaleVoice(voices, locale);
@@ -160,6 +205,7 @@ export function speakText(text: string, lang: VoiceLang): void {
 
 export function stopSpeaking(): void {
   activeSpeechRun += 1;
+  cleanupActiveAudio();
   if (!isSpeechSynthesisSupported()) return;
   window.speechSynthesis.cancel();
 }
