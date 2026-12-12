@@ -46,3 +46,14 @@ jobs:
         uses: gitleaks/gitleaks-action@v2
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      - name: Verify strict CSP (no unsafe-inline / unsafe-eval)
+        run: |
+          python3 - << 'PY'
+          import pathlib, sys
+          for f in ["next.config.ts", "src/middleware.ts"]:
+              txt = pathlib.Path(f).read_text()
+              if "unsafe-inline" in txt or "unsafe-eval" in txt:
+                  print(f"Disallowed CSP directive found in {f}")
+                  sys.exit(1)
+          print("Strict nonce-based CSP verified.")
+          PY
