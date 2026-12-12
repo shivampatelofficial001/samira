@@ -20,12 +20,14 @@ export function escapeIlikePattern(value: string): string {
 }
 
 export function extractClientIp(request: Request): string {
+  // Prefer platform-verified headers (Vercel / Cloudflare) over spoofable x-forwarded-for
+  const vercelIp = request.headers.get("x-vercel-forwarded-for")?.split(",")[0]?.trim();
+  if (vercelIp) return vercelIp.slice(0, 64);
+  const cfIp = request.headers.get("cf-connecting-ip")?.trim();
+  if (cfIp) return cfIp.slice(0, 64);
   const realIp = request.headers.get("x-real-ip")?.trim();
   if (realIp) return realIp.slice(0, 64);
-  const forwarded = request.headers
-    .get("x-forwarded-for")
-    ?.split(",")[0]
-    ?.trim();
+  const forwarded = request.headers.get("x-forwarded-for")?.split(",")[0]?.trim();
   return (forwarded || "unknown").slice(0, 64);
 }
 
