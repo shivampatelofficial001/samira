@@ -7,7 +7,13 @@ import {
   isActionReversible,
   isOwnerOnlyAction,
 } from "../src/lib/guardian/risk.ts";
-import { getSpeechLocale, isSpeechRecognitionSupported, parseVoiceCommand } from "../src/lib/voice/engine.ts";
+import {
+  cleanTextForSpeech,
+  getSpeechLocale,
+  isSpeechRecognitionSupported,
+  parseVoiceCommand,
+  splitIntoSpeechChunks,
+} from "../src/lib/voice/engine.ts";
 import {
   classifyBrainIntent,
   classifyPromptTier,
@@ -429,4 +435,32 @@ test("Action Guardian policy enforces owner-only and rollback eligibility rules"
     }).status,
     422
   );
+});
+
+test("Voice engine cleans markdown, chunks speech naturally, and parses Hindi commands", () => {
+  const cleaned = cleanTextForSpeech(
+    "Hello **Samira**! Check [docs](https://example.com) and `code`\n```js\nconst x = 1;\n```"
+  );
+  assert.equal(cleaned, "Hello Samira ! Check docs and code");
+
+  const chunks = splitIntoSpeechChunks(
+    "First sentence is concise. Second sentence explains more details for natural pacing. Third sentence wraps up nicely.",
+    60
+  );
+  assert.ok(chunks.length >= 2);
+  for (const c of chunks) {
+    assert.ok(c.length <= 60);
+  }
+
+  assert.deepEqual(parseVoiceCommand("बिजनेस"), {
+    type: "switch_workspace",
+    workspace: "business",
+  });
+  assert.deepEqual(parseVoiceCommand("पर्सनल"), {
+    type: "switch_workspace",
+    workspace: "personal",
+  });
+  assert.deepEqual(parseVoiceCommand("start new chat"), {
+    type: "new_chat",
+  });
 });
