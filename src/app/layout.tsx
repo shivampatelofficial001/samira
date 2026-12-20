@@ -32,9 +32,9 @@ const jetbrainsMono = JetBrains_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "SAMIRA — Personal & Business AI Operating System",
+  title: "Samira — Hybrid Personal AI Intelligence System",
   description:
-    "Luxury Personal and Business AI Operating System by Alphabet Infosystems.",
+    "Personal and Business AI Intelligence System by Alphabet Infosystems.",
   icons: {
     icon: [
       { url: "/favicon-32x32.png", sizes: "32x32", type: "image/png" },
@@ -53,7 +53,7 @@ export default function RootLayout({
   return (
     <html lang="en" className="light">
       <body
-        className={`${inter.variable} ${fraunces.variable} ${notoGujarati.variable} ${jetbrainsMono.variable} font-sans antialiased bg-[#F8FAFD] text-[#0B1C30] overflow-x-hidden selection:bg-[#0051DF]/15 selection:text-[#0051DF]`}
+        className={`${inter.variable} ${fraunces.variable} ${notoGujarati.variable} ${jetbrainsMono.variable} font-sans antialiased bg-[#F3F2EF] text-[#18181B] overflow-x-hidden selection:bg-[#A04E32]/15 selection:text-[#884028]`}
       >
         {children}
       </body>
