@@ -82,11 +82,13 @@ export async function POST(request: Request) {
     const { workspace, language, provider, tier, agentId, messages, attachment } = parsed.data;
     const latestUserMessage = messages[messages.length - 1];
 
+    const healthyProviders = getHealthyProviders();
     const brainPlan = planBrainExecution({
       prompt: latestUserMessage.content,
       workspaceType: workspace,
       language,
       requestedProvider: provider,
+      availableProviders: healthyProviders,
       requestedAgentId: agentId as AgentId | undefined,
     });
     const plan = brainPlan.orchestration;
@@ -127,7 +129,10 @@ export async function POST(request: Request) {
         { status: 429 }
       );
     }
-    const resolved = resolveAIModel(provider, effectiveTier);
+    const resolved = resolveAIModel(
+      provider ?? brainPlan.recommendedProvider,
+      effectiveTier
+    );
 
     let conversationId = parsed.data.conversationId;
 
@@ -221,12 +226,20 @@ export async function POST(request: Request) {
       contextNeeds: brainPlan.contextNeeds,
     });
 
+    const intentGuidance =
+      brainPlan.intentType === "action"
+        ? "\n\nIntent Mode: ACTION. Do not claim any external action, email, GitHub issue, or workflow has been executed unless a verified tool or Action Guardian approval explicitly confirms completion."
+        : brainPlan.intentType === "research"
+        ? "\n\nIntent Mode: RESEARCH. Clearly distinguish verified facts from assumptions or uncertain information, and never fabricate sources, metrics, or document contents."
+        : "";
+
     const system =
       buildSamiraSystemPrompt({
         userName: session.user.name ?? "Shivam Patel",
         language,
         workspace,
       }) +
+      intentGuidance +
       formatContextSections({
         agent: plan.agent,
         context: workspaceContext,
@@ -383,6 +396,8 @@ ${attachment.textContent}`,
         "X-Samira-Agent-Name": plan.agent.name,
         "X-Samira-Fallback": String(activeResolved.fallbackUsed || activeResolved.provider !== resolved.provider),
         "X-Samira-Knowledge-Mode": workspaceContext.knowledgeMode,
+        "X-Samira-Intent": brainPlan.intentType,
+        "X-Samira-Verification-Required": String(brainPlan.requiresVerification),
       },
     });
   } catch (error) {
