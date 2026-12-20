@@ -26,6 +26,7 @@ import { decomposeRequestIntoSubtasks } from "../src/lib/agents/planner.ts";
 import { executeDelegatedPlan } from "../src/lib/agents/executor.ts";
 import { isDuplicateMemoryContent, normalizeMemoryText } from "../src/lib/memory/dedup.ts";
 import { shouldAllowEmbeddingFallback } from "../src/lib/memory/embeddings.ts";
+import { buildProactiveRecommendations } from "../src/lib/proactive/signals.ts";
 
 test("classifyActionRisk enforces fail-closed high risk for unknown/external actions", () => {
   assert.equal(classifyActionRisk("financial_transfer"), "critical");
@@ -463,4 +464,68 @@ test("Voice engine cleans markdown, chunks speech naturally, and parses Hindi co
   assert.deepEqual(parseVoiceCommand("start new chat"), {
     type: "new_chat",
   });
+});
+
+test("buildProactiveRecommendations prioritizes urgent signals, filters done tasks, and preserves task id", () => {
+  const now = new Date("2026-12-20T12:00:00Z");
+  const result = buildProactiveRecommendations({
+    now,
+    openTasks: [
+      {
+        id: "t-done",
+        title: "Old finished task",
+        status: "done",
+        priority: "high",
+        workspaceType: "business",
+        dueAt: "2026-12-01T00:00:00Z",
+      },
+      {
+        id: "t-overdue",
+        title: "Send invoice reminder",
+        status: "pending",
+        priority: "high",
+        workspaceType: "business",
+        dueAt: "2026-12-19T12:00:00Z",
+      },
+      {
+        id: "t-soon",
+        title: "Review PR",
+        status: "pending",
+        priority: "medium",
+        workspaceType: "business",
+        dueAt: "2026-12-21T12:00:00Z",
+      },
+    ],
+    pendingApprovals: [{ actionType: "send_email" }],
+    activeProjects: [
+      {
+        name: "Legacy ERP",
+        status: "active",
+        updatedAt: "2026-12-01T00:00:00Z",
+      },
+    ],
+    tokenBudget: { usedToday: 85000, limit: 100000, warning80: true },
+  });
+
+  assert.equal(result.activeTasks.length, 2);
+  assert.equal(result.activeTasks[0].id, "t-overdue");
+  assert.equal(result.overdueCount, 1);
+  assert.equal(result.dueSoonCount, 1);
+  assert.equal(result.staleProjectsCount, 1);
+  assert.equal(result.recommendations[0].severity, "urgent");
+  assert.equal(result.recommendations[0].id, "pending-approvals");
+  assert.equal(result.recommendations[1].id, "overdue-tasks");
+  assert.ok(result.recommendations.some((r) => r.id === "due-soon-tasks"));
+  assert.ok(result.recommendations.some((r) => r.id === "stale-projects"));
+  assert.ok(result.recommendations.some((r) => r.id === "token-budget-80"));
+
+  const clear = buildProactiveRecommendations({
+    now,
+    openTasks: [],
+    pendingApprovals: [],
+    activeProjects: [],
+    tokenBudget: { usedToday: 1000, limit: 100000, warning80: false },
+  });
+  assert.equal(clear.recommendations.length, 1);
+  assert.equal(clear.recommendations[0].id, "all-clear");
 });
