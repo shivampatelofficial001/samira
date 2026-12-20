@@ -11,6 +11,8 @@ import {
 } from "../src/lib/brain/router.ts";
 import { executeWorkflowSteps } from "../src/lib/workflows/runner.ts";
 import { selectAgentForRequest } from "../src/lib/agents/selector.ts";
+import { isDuplicateMemoryContent, normalizeMemoryText } from "../src/lib/memory/dedup.ts";
+import { shouldAllowEmbeddingFallback } from "../src/lib/memory/embeddings.ts";
 
 test("classifyActionRisk enforces fail-closed high risk for unknown/external actions", () => {
   assert.equal(classifyActionRisk("financial_transfer"), "critical");
@@ -244,4 +246,53 @@ test("planBrainExecution attaches executionSteps, verification, and approval fla
   assert.equal(researchPlan.requiresApprovalCheck, false);
   assert.equal(researchPlan.contextNeeds.knowledge, true);
   assert.equal(researchPlan.contextNeeds.projects, true);
+});
+
+test("isDuplicateMemoryContent detects EN/GU duplicates and keeps distinct memories", () => {
+  assert.equal(normalizeMemoryText("  Alphabet Infosystems!  "), "alphabet infosystems");
+  assert.equal(
+    isDuplicateMemoryContent(
+      { title: "Preferred Language", content: "User prefers Gujarati" },
+      { title: "preferred language!", content: "Always reply in Gujarati" }
+    ),
+    true
+  );
+  assert.equal(
+    isDuplicateMemoryContent(
+      { title: "Note A", content: "We deploy Samira on Vercel production" },
+      { title: "Note B", content: "we deploy samira on vercel production." }
+    ),
+    true
+  );
+  assert.equal(
+    isDuplicateMemoryContent(
+      { title: "ERP Client", content: "Build billing dashboard" },
+      { title: "SaaS Idea", content: "Research voice TTS providers" }
+    ),
+    false
+  );
+});
+
+test("shouldAllowEmbeddingFallback prevents silent cross-provider vector mixing", () => {
+  assert.equal(
+    shouldAllowEmbeddingFallback({
+      hasGoogleKey: true,
+      allowCrossProviderFallback: false,
+    }),
+    false
+  );
+  assert.equal(
+    shouldAllowEmbeddingFallback({
+      hasGoogleKey: true,
+      allowCrossProviderFallback: true,
+    }),
+    true
+  );
+  assert.equal(
+    shouldAllowEmbeddingFallback({
+      hasGoogleKey: false,
+      allowCrossProviderFallback: false,
+    }),
+    true
+  );
 });

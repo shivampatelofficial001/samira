@@ -90,10 +90,10 @@ export function selectOptimalProvider(params: {
   }
 
   let preferenceOrder: AIProviderName[];
-  if (params.intentType === "research" || params.tier === "reasoning") {
-    preferenceOrder = ["google", "groq", "cloudflare", "openai"];
-  } else if (params.intentType === "action") {
+  if (params.intentType === "action") {
     preferenceOrder = ["google", "openai", "groq", "cloudflare"];
+  } else if (params.intentType === "research" || params.tier === "reasoning") {
+    preferenceOrder = ["google", "groq", "cloudflare", "openai"];
   } else {
     preferenceOrder = ["cloudflare", "groq", "google", "openai"];
   }
