@@ -24,6 +24,7 @@ import {
 } from "@/lib/brain/context";
 import { recordAgentExecution } from "@/lib/agents/orchestrator";
 import { planBrainExecution } from "@/lib/brain/router";
+import { buildResearchBrief } from "@/lib/research/engine";
 import type { AgentId } from "@/lib/agents/registry";
 import { recordAuditLog } from "@/lib/audit";
 import { checkAtomicRateLimit, parseJsonBody } from "@/lib/validation";
@@ -233,6 +234,14 @@ export async function POST(request: Request) {
         ? "\n\nIntent Mode: RESEARCH. Clearly distinguish verified facts from assumptions or uncertain information, and never fabricate sources, metrics, or document contents."
         : "";
 
+    const researchBrief =
+      brainPlan.intentType === "research"
+        ? buildResearchBrief({
+            query: latestUserMessage.content,
+            docs: workspaceContext.workspaceDocs,
+          })
+        : null;
+
     const system =
       buildSamiraSystemPrompt({
         userName: session.user.name ?? "Shivam Patel",
@@ -240,6 +249,7 @@ export async function POST(request: Request) {
         workspace,
       }) +
       intentGuidance +
+      (researchBrief ? researchBrief.verifiedFactsPrompt : "") +
       formatContextSections({
         agent: plan.agent,
         context: workspaceContext,
@@ -398,6 +408,7 @@ ${attachment.textContent}`,
         "X-Samira-Knowledge-Mode": workspaceContext.knowledgeMode,
         "X-Samira-Intent": brainPlan.intentType,
         "X-Samira-Verification-Required": String(brainPlan.requiresVerification),
+        ...(researchBrief ? { "X-Samira-Research-Confidence": researchBrief.confidence } : {}),
       },
     });
   } catch (error) {
