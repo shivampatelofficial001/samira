@@ -6,7 +6,27 @@ import {
   type OrchestrationPlan,
 } from "./selector.ts";
 
-export { selectAgentForRequest, type OrchestrationPlan };
+import {
+  decomposeRequestIntoSubtasks,
+  type DelegatedSubtask,
+  type MultiAgentPlan,
+} from "./planner.ts";
+import {
+  executeDelegatedPlan,
+  type DelegatedExecutionReport,
+  type SubtaskExecutionResult,
+} from "./executor.ts";
+
+export {
+  selectAgentForRequest,
+  decomposeRequestIntoSubtasks,
+  executeDelegatedPlan,
+  type OrchestrationPlan,
+  type DelegatedSubtask,
+  type MultiAgentPlan,
+  type DelegatedExecutionReport,
+  type SubtaskExecutionResult,
+};
 
 export async function recordAgentExecution(input: {
   userId: string;
