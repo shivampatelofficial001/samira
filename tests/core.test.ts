@@ -1,7 +1,12 @@
 import test from "node:test";
 import { createProviderHealthTracker } from "../src/lib/ai/provider-health.ts";
 import assert from "node:assert/strict";
-import { classifyActionRisk } from "../src/lib/guardian/risk.ts";
+import {
+  canRollbackAction,
+  classifyActionRisk,
+  isActionReversible,
+  isOwnerOnlyAction,
+} from "../src/lib/guardian/risk.ts";
 import { getSpeechLocale, isSpeechRecognitionSupported, parseVoiceCommand } from "../src/lib/voice/engine.ts";
 import {
   classifyBrainIntent,
@@ -378,4 +383,50 @@ test("executeDelegatedPlan verifies full completion, skips blocked agents, and r
   assert.equal(partialReport.verifiedAllCompleted, false);
   assert.equal(partialReport.blockedCount, 1);
   assert.equal(partialReport.completedCount, 1);
+});
+
+test("Action Guardian policy enforces owner-only and rollback eligibility rules", () => {
+  assert.equal(isOwnerOnlyAction("send_email"), true);
+  assert.equal(isOwnerOnlyAction("create_github_issue"), true);
+  assert.equal(isOwnerOnlyAction("create_task"), false);
+
+  assert.equal(isActionReversible("create_task"), true);
+  assert.equal(isActionReversible("send_email"), false);
+  assert.equal(isActionReversible("create_github_issue"), false);
+
+  assert.deepEqual(
+    canRollbackAction({
+      actionType: "create_task",
+      executionStatus: "executed",
+      rollbackData: { createdTaskId: "task-123" },
+    }),
+    { allowed: true, status: 200 }
+  );
+
+  assert.equal(
+    canRollbackAction({
+      actionType: "create_task",
+      executionStatus: "queued",
+      rollbackData: { createdTaskId: "task-123" },
+    }).status,
+    409
+  );
+
+  assert.equal(
+    canRollbackAction({
+      actionType: "send_email",
+      executionStatus: "executed",
+      rollbackData: {},
+    }).status,
+    422
+  );
+
+  assert.equal(
+    canRollbackAction({
+      actionType: "create_task",
+      executionStatus: "executed",
+      rollbackData: {},
+    }).status,
+    422
+  );
 });

@@ -6,10 +6,20 @@ import { isSafeGithubRepo } from "@/lib/validation";
 import { sendTransactionalEmail } from "@/lib/email/resend";
 import { executeWorkflowRun } from "@/lib/workflows/engine";
 
-import { classifyActionRisk, type RiskLevel } from "./risk";
-export { classifyActionRisk, type RiskLevel };
-
-const OWNER_ONLY_ACTION_TYPES = new Set(["send_email", "create_github_issue"]);
+import {
+  canRollbackAction,
+  classifyActionRisk,
+  isActionReversible,
+  isOwnerOnlyAction,
+  type RiskLevel,
+} from "./risk";
+export {
+  canRollbackAction,
+  classifyActionRisk,
+  isActionReversible,
+  isOwnerOnlyAction,
+  type RiskLevel,
+};
 
 export async function proposeGuardedAction(input: {
   userId: string;
@@ -83,7 +93,7 @@ export async function decideGuardedAction(input: {
       )
       .limit(1);
 
-    if (pendingCheck && OWNER_ONLY_ACTION_TYPES.has(pendingCheck.actionType)) {
+    if (pendingCheck && isOwnerOnlyAction(pendingCheck.actionType)) {
       await recordAuditLog({
         userId: input.userId,
         workspaceType: pendingCheck.workspaceType as "personal" | "business",
@@ -270,8 +280,6 @@ export async function decideGuardedAction(input: {
 }
 
 
-const REVERSIBLE_ACTION_TYPES = new Set(["create_task"]);
-
 export async function rollbackGuardedAction(input: {
   userId: string;
   approvalId: string;
@@ -292,29 +300,21 @@ export async function rollbackGuardedAction(input: {
     return null;
   }
 
-  if (existing.executionStatus !== "executed") {
-    return {
-      error: "Only executed actions can be rolled back.",
-      status: 409 as const,
-    };
-  }
-
-  if (!REVERSIBLE_ACTION_TYPES.has(existing.actionType)) {
-    return {
-      error: "This action type is not safely reversible.",
-      status: 422 as const,
-    };
-  }
-
   const rollbackData =
     (existing.rollbackData as Record<string, unknown> | null) ?? {};
-  const createdTaskId = rollbackData.createdTaskId;
-  if (typeof createdTaskId !== "string" || !createdTaskId) {
+  const check = canRollbackAction({
+    actionType: existing.actionType,
+    executionStatus: existing.executionStatus,
+    rollbackData,
+  });
+  if (!check.allowed) {
     return {
-      error: "Rollback metadata is missing for this action.",
-      status: 422 as const,
+      error: check.reason ?? "Action cannot be rolled back.",
+      status: check.status === 409 ? (409 as const) : (422 as const),
     };
   }
+
+  const createdTaskId = String(rollbackData.createdTaskId);
 
   const [deletedTask] = await db
     .delete(tasks)
