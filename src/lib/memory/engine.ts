@@ -6,7 +6,7 @@ import { recordAuditLog } from "@/lib/audit";
 import { resolveAIModel, type AIProviderName } from "@/lib/ai/provider";
 import { finalizeTokenReservation, reserveDailyTokenBudget } from "@/lib/ai/circuit-breaker";
 import { escapeIlikePattern } from "@/lib/validation";
-import { generateEmbedding } from "./embeddings";
+import { generateEmbedding, generateEmbeddingWithMeta } from "./embeddings";
 
 export type MemoryCategory =
   | "preference"
@@ -76,7 +76,8 @@ export async function saveMemory(input: SaveMemoryInput) {
   const cleanContent = input.content.trim();
   const normalizedImportance = Math.min(5, Math.max(1, input.importance ?? 3));
   const textForVector = `${cleanTitle}\n${cleanContent}`;
-  const embedding = await generateEmbedding(textForVector);
+  const embeddingMeta = await generateEmbeddingWithMeta(textForVector);
+  const embedding = embeddingMeta?.vector ?? null;
 
   const activeScope = and(
     eq(memories.userId, input.userId),
@@ -208,6 +209,7 @@ export async function saveMemory(input: SaveMemoryInput) {
         category: updated.category,
         title: updated.title,
         reason: duplicateMatch.reason,
+        embeddingModel: embeddingMeta?.model ?? "none",
         ...(duplicateMatch.similarity !== undefined
           ? { similarity: Number(duplicateMatch.similarity.toFixed(4)) }
           : {}),
@@ -249,7 +251,11 @@ export async function saveMemory(input: SaveMemoryInput) {
     action: "MEMORY_CREATE",
     resource: `memory:${created.id}`,
     status: "success",
-    metadata: { category: created.category, title: created.title },
+    metadata: {
+      category: created.category,
+      title: created.title,
+      embeddingModel: embeddingMeta?.model ?? "none",
+    },
   });
 
   return { ...created, deduplicated: false };

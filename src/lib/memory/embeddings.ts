@@ -1,9 +1,31 @@
-export async function generateEmbedding(text: string): Promise<number[] | null> {
+export type EmbeddingProviderName = "google" | "cloudflare";
+
+export interface EmbeddingResult {
+  vector: number[];
+  provider: EmbeddingProviderName;
+  model: string;
+}
+
+export function shouldAllowEmbeddingFallback(params: {
+  hasGoogleKey: boolean;
+  allowCrossProviderFallback: boolean;
+}): boolean {
+  if (!params.hasGoogleKey) return true;
+  return params.allowCrossProviderFallback;
+}
+
+export async function generateEmbeddingWithMeta(
+  text: string
+): Promise<EmbeddingResult | null> {
   const clean = text.trim().slice(0, 4000);
   if (!clean) return null;
 
-  // Primary: Google Gemini text-embedding-004 (supports Gujarati, Hindi, English at 768-dim)
   const googleKey = process.env.GOOGLE_GENERATIVE_AI_API_KEY;
+  const hasGoogleKey = Boolean(googleKey);
+  const allowCrossProviderFallback =
+    process.env.SAMIRA_ALLOW_EMBEDDING_FALLBACK === "true";
+
+  // Primary: Google Gemini text-embedding-004 (supports Gujarati, Hindi, English at 768-dim)
   if (googleKey) {
     try {
       const res = await fetch(
@@ -23,7 +45,11 @@ export async function generateEmbedding(text: string): Promise<number[] | null> 
         const json = await res.json();
         const vec = json?.embedding?.values;
         if (Array.isArray(vec) && vec.length === 768) {
-          return vec as number[];
+          return {
+            vector: vec as number[],
+            provider: "google",
+            model: "text-embedding-004",
+          };
         }
       }
     } catch (error) {
@@ -31,7 +57,20 @@ export async function generateEmbedding(text: string): Promise<number[] | null> 
     }
   }
 
-  // Fallback: Cloudflare Workers AI (768-dim)
+  // Prevent silently mixing incompatible 768-dim vector spaces when Gemini is primary
+  if (
+    !shouldAllowEmbeddingFallback({
+      hasGoogleKey,
+      allowCrossProviderFallback,
+    })
+  ) {
+    console.warn(
+      "[Embeddings] Skipping Cloudflare fallback to preserve Gemini vector space consistency."
+    );
+    return null;
+  }
+
+  // Fallback (or sole provider when no Gemini key is set): Cloudflare Workers AI (768-dim)
   const cfAccountId = process.env.CLOUDFLARE_ACCOUNT_ID;
   const cfToken = process.env.CLOUDFLARE_API_TOKEN;
   if (cfAccountId && cfToken) {
@@ -52,7 +91,11 @@ export async function generateEmbedding(text: string): Promise<number[] | null> 
         const json = await res.json();
         const vec = json?.result?.data?.[0];
         if (Array.isArray(vec) && vec.length === 768) {
-          return vec as number[];
+          return {
+            vector: vec as number[],
+            provider: "cloudflare",
+            model: "@cf/baai/bge-base-en-v1.5",
+          };
         }
       }
     } catch (error) {
@@ -61,4 +104,9 @@ export async function generateEmbedding(text: string): Promise<number[] | null> 
   }
 
   return null;
+}
+
+export async function generateEmbedding(text: string): Promise<number[] | null> {
+  const result = await generateEmbeddingWithMeta(text);
+  return result ? result.vector : null;
 }
