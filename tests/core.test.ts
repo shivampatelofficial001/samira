@@ -3,7 +3,12 @@ import { createProviderHealthTracker } from "../src/lib/ai/provider-health.ts";
 import assert from "node:assert/strict";
 import { classifyActionRisk } from "../src/lib/guardian/risk.ts";
 import { getSpeechLocale, isSpeechRecognitionSupported, parseVoiceCommand } from "../src/lib/voice/engine.ts";
-import { classifyPromptTier, planBrainExecution } from "../src/lib/brain/router.ts";
+import {
+  classifyBrainIntent,
+  classifyPromptTier,
+  planBrainExecution,
+  selectOptimalProvider,
+} from "../src/lib/brain/router.ts";
 import { executeWorkflowSteps } from "../src/lib/workflows/runner.ts";
 import { selectAgentForRequest } from "../src/lib/agents/selector.ts";
 
@@ -164,4 +169,79 @@ test("Provider health circuit breaker opens cooldown after 3 failures and recove
   assert.equal(tracker.isHealthy("cloudflare", t0 + 61_000), true);
   tracker.recordSuccess("cloudflare");
   assert.equal(tracker.isHealthy("cloudflare", t0 + 61_100), true);
+});
+
+test("classifyBrainIntent distinguishes conversation, question, research, and action in EN/GU/HI", () => {
+  assert.equal(classifyBrainIntent("Hello"), "conversation");
+  assert.equal(classifyBrainIntent("નમસ્તે"), "conversation");
+  assert.equal(classifyBrainIntent("What is Next.js App Router?"), "question");
+  assert.equal(classifyBrainIntent("શું આપણે pgvector વાપરી શકીએ?"), "question");
+  assert.equal(classifyBrainIntent("Compare PostgreSQL vs SQLite for SaaS"), "research");
+  assert.equal(classifyBrainIntent("અમારા પ્રોજેક્ટનું સુરક્ષા વિશ્લેષણ કરો"), "research");
+  assert.equal(classifyBrainIntent("Send email to client with invoice"), "action");
+  assert.equal(classifyBrainIntent("નવો ટાસ્ક બનાવો"), "action");
+  assert.equal(classifyBrainIntent("ईमेल भेजो"), "action");
+});
+
+test("selectOptimalProvider respects user choice and routes by intent/tier", () => {
+  assert.equal(
+    selectOptimalProvider({
+      intentType: "research",
+      tier: "reasoning",
+      availableProviders: ["cloudflare", "google", "groq"],
+      requestedProvider: "groq",
+    }),
+    "groq"
+  );
+  assert.equal(
+    selectOptimalProvider({
+      intentType: "research",
+      tier: "reasoning",
+      availableProviders: ["cloudflare", "google", "groq"],
+    }),
+    "google"
+  );
+  assert.equal(
+    selectOptimalProvider({
+      intentType: "action",
+      tier: "reasoning",
+      availableProviders: ["cloudflare", "openai", "groq"],
+    }),
+    "openai"
+  );
+  assert.equal(
+    selectOptimalProvider({
+      intentType: "conversation",
+      tier: "fast",
+      availableProviders: ["google", "cloudflare", "groq"],
+    }),
+    "cloudflare"
+  );
+});
+
+test("planBrainExecution attaches executionSteps, verification, and approval flags", () => {
+  const actionPlan = planBrainExecution({
+    prompt: "Create a GitHub issue for the login bug",
+    workspaceType: "business",
+    language: "en",
+    availableProviders: ["cloudflare", "google"],
+  });
+  assert.equal(actionPlan.intentType, "action");
+  assert.equal(actionPlan.tier, "reasoning");
+  assert.equal(actionPlan.requiresVerification, true);
+  assert.equal(actionPlan.requiresApprovalCheck, true);
+  assert.ok(actionPlan.executionSteps.length >= 3);
+  assert.equal(actionPlan.recommendedProvider, "google");
+
+  const researchPlan = planBrainExecution({
+    prompt: "Research and compare free-tier TTS options",
+    workspaceType: "personal",
+    language: "en",
+    availableProviders: ["cloudflare", "groq"],
+  });
+  assert.equal(researchPlan.intentType, "research");
+  assert.equal(researchPlan.requiresVerification, true);
+  assert.equal(researchPlan.requiresApprovalCheck, false);
+  assert.equal(researchPlan.contextNeeds.knowledge, true);
+  assert.equal(researchPlan.contextNeeds.projects, true);
 });
