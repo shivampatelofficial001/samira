@@ -73,13 +73,20 @@ export async function GET(request: Request) {
     );
   }
 
+  const [owner, repoSlug] = repo.split("/");
+  const encodedRepo = `${encodeURIComponent(owner)}/${encodeURIComponent(repoSlug)}`;
+
   try {
-    const [repoRes, commitsRes] = await Promise.all([
-      fetch(`https://api.github.com/repos/${repo}`, {
+    const [repoRes, commitsRes, runsRes] = await Promise.all([
+      fetch(`https://api.github.com/repos/${encodedRepo}`, {
         headers,
         signal: AbortSignal.timeout(5000),
       }),
-      fetch(`https://api.github.com/repos/${repo}/commits?per_page=3`, {
+      fetch(`https://api.github.com/repos/${encodedRepo}/commits?per_page=3`, {
+        headers,
+        signal: AbortSignal.timeout(5000),
+      }),
+      fetch(`https://api.github.com/repos/${encodedRepo}/actions/runs?per_page=5`, {
         headers,
         signal: AbortSignal.timeout(5000),
       }),
@@ -99,6 +106,10 @@ export async function GET(request: Request) {
 
     const repoData = await repoRes.json();
     const commitsData = commitsRes.ok ? await commitsRes.json() : [];
+    const runsPayload = runsRes.ok ? await runsRes.json() : null;
+    const rawRuns = Array.isArray(runsPayload?.workflow_runs)
+      ? runsPayload.workflow_runs
+      : [];
 
     return NextResponse.json({
       repo: {
@@ -114,6 +125,21 @@ export async function GET(request: Request) {
             message: (c.commit?.message ?? "").split("\n")[0],
           }))
         : [],
+      recentRuns: rawRuns.map(
+        (run: {
+          name?: string;
+          status?: string;
+          conclusion?: string | null;
+          head_branch?: string;
+          updated_at?: string;
+        }) => ({
+          name: run.name ?? "Workflow",
+          status: run.status ?? "unknown",
+          conclusion: run.conclusion ?? null,
+          branch: run.head_branch ?? "",
+          updatedAt: run.updated_at ?? "",
+        })
+      ),
     });
   } catch {
     return NextResponse.json(
