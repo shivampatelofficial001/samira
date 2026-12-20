@@ -3,7 +3,7 @@ import bcrypt from "bcryptjs";
 import { eq, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db } from "@/db";
-import { users, workspaces } from "@/db/schema";
+import { users } from "@/db/schema";
 import { recordAuditLog } from "@/lib/audit";
 import {
   checkDbRateLimit,

@@ -12,7 +12,8 @@ import {
   projects,
   tasks,
 } from "@/db/schema";
-import { getAvailableProviders, resolveAIModel } from "@/lib/ai/provider";
+import { getHealthyProviders, resolveAIModel } from "@/lib/ai/provider";
+import { globalProviderHealth } from "@/lib/ai/provider-health";
 import {
   checkDailyTokenBudget,
   finalizeTokenReservation,
@@ -60,6 +61,8 @@ const chatRequestSchema = z.object({
 
 export async function POST(request: Request) {
   const startedAt = Date.now();
+  let activeReservationId: string | null = null;
+  let reservationSettled = false;
   try {
     const session = await auth();
     if (!session?.user?.id) {
@@ -205,6 +208,7 @@ export async function POST(request: Request) {
       );
     }
     const reservationId = reservation.reservationId;
+    activeReservationId = reservationId;
 
     await db.insert(messagesTable).values({
       conversationId,
@@ -363,7 +367,7 @@ export async function POST(request: Request) {
     let result;
     const candidateProviders = [
       resolved.provider,
-      ...getAvailableProviders().filter((p) => p !== resolved.provider),
+      ...getHealthyProviders().filter((p) => p !== resolved.provider),
     ];
     let lastStreamError: unknown = null;
 
@@ -411,7 +415,31 @@ ${attachment.textContent}`,
               : m.content,
         };
       }),
+      onError: ({ error }) => {
+        globalProviderHealth.recordFailure(activeResolved.provider);
+        console.warn(
+          `[ChatAPI] Stream error on provider ${activeResolved.provider}:`,
+          error
+        );
+        if (!reservationSettled) {
+          reservationSettled = true;
+          after(async () => {
+            await releaseTokenReservation(reservationId);
+            await recordAgentExecution({
+              userId,
+              conversationId,
+              workspaceType: workspace,
+              agent: plan.agent,
+              intent: plan.intent,
+              status: "error",
+              durationMs: Date.now() - startedAt,
+            });
+          });
+        }
+      },
       onFinish: ({ text, usage }) => {
+        globalProviderHealth.recordSuccess(activeResolved.provider);
+        reservationSettled = true;
         after(async () => {
           if (text.trim()) {
             await db.insert(messagesTable).values({
@@ -465,11 +493,13 @@ ${attachment.textContent}`,
         break;
       } catch (streamErr) {
         lastStreamError = streamErr;
+        globalProviderHealth.recordFailure(candidate);
         console.warn(`[ChatAPI] Provider ${candidate} failed, trying fallback:`, streamErr);
       }
     }
 
     if (!result) {
+      reservationSettled = true;
       await releaseTokenReservation(reservationId);
       throw lastStreamError ?? new Error("All configured AI providers failed.");
     }
@@ -486,6 +516,10 @@ ${attachment.textContent}`,
       },
     });
   } catch (error) {
+    if (activeReservationId && !reservationSettled) {
+      reservationSettled = true;
+      await releaseTokenReservation(activeReservationId);
+    }
     console.error("[ChatAPI] Error:", error);
     return NextResponse.json(
       { error: "Unable to process chat request right now." },

@@ -5,7 +5,7 @@ import { auth } from "@/auth";
 import { db } from "@/db";
 import { actionApprovals } from "@/db/schema";
 import { proposeGuardedAction } from "@/lib/guardian/engine";
-import { isSafeGithubRepo, parseJsonBody } from "@/lib/validation";
+import { isOwnerSession, isSafeGithubRepo, parseJsonBody } from "@/lib/validation";
 
 const proposeSchema = z.object({
   workspaceType: z.enum(["personal", "business"]).default("business"),
@@ -51,6 +51,14 @@ export async function POST(request: Request) {
   const parsed = await parseJsonBody(request, proposeSchema);
   if ("errorResponse" in parsed) {
     return parsed.errorResponse;
+  }
+
+  const ownerOnlyActions = new Set(["send_email", "create_github_issue"]);
+  if (ownerOnlyActions.has(parsed.data.actionType) && !isOwnerSession(session)) {
+    return NextResponse.json(
+      { error: "Owner role is required to propose this sensitive action." },
+      { status: 403 }
+    );
   }
 
   if (parsed.data.actionType === "create_github_issue") {

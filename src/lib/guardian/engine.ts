@@ -9,6 +9,8 @@ import { executeWorkflowRun } from "@/lib/workflows/engine";
 import { classifyActionRisk, type RiskLevel } from "./risk";
 export { classifyActionRisk, type RiskLevel };
 
+const OWNER_ONLY_ACTION_TYPES = new Set(["send_email", "create_github_issue"]);
+
 export async function proposeGuardedAction(input: {
   userId: string;
   workspaceType: "personal" | "business";
@@ -61,7 +63,43 @@ export async function decideGuardedAction(input: {
   userId: string;
   approvalId: string;
   decision: "approved" | "rejected";
+  isOwner?: boolean;
 }) {
+  if (input.decision === "approved" && !input.isOwner) {
+    const [pendingCheck] = await db
+      .select({
+        id: actionApprovals.id,
+        actionType: actionApprovals.actionType,
+        workspaceType: actionApprovals.workspaceType,
+        riskLevel: actionApprovals.riskLevel,
+      })
+      .from(actionApprovals)
+      .where(
+        and(
+          eq(actionApprovals.id, input.approvalId),
+          eq(actionApprovals.userId, input.userId),
+          eq(actionApprovals.approvalStatus, "pending")
+        )
+      )
+      .limit(1);
+
+    if (pendingCheck && OWNER_ONLY_ACTION_TYPES.has(pendingCheck.actionType)) {
+      await recordAuditLog({
+        userId: input.userId,
+        workspaceType: pendingCheck.workspaceType as "personal" | "business",
+        action: "GUARDIAN_ACTION_DENIED",
+        resource: `approval:${pendingCheck.id}`,
+        status: "denied",
+        metadata: {
+          actionType: pendingCheck.actionType,
+          riskLevel: pendingCheck.riskLevel,
+          reason: "owner_role_required",
+        },
+      });
+      return { forbidden: true as const };
+    }
+  }
+
   const initialExecutionStatus =
     input.decision === "approved" ? "executing" : "cancelled";
 
