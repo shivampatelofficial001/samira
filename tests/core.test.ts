@@ -11,6 +11,8 @@ import {
 } from "../src/lib/brain/router.ts";
 import { executeWorkflowSteps } from "../src/lib/workflows/runner.ts";
 import { selectAgentForRequest } from "../src/lib/agents/selector.ts";
+import { decomposeRequestIntoSubtasks } from "../src/lib/agents/planner.ts";
+import { executeDelegatedPlan } from "../src/lib/agents/executor.ts";
 import { isDuplicateMemoryContent, normalizeMemoryText } from "../src/lib/memory/dedup.ts";
 import { shouldAllowEmbeddingFallback } from "../src/lib/memory/embeddings.ts";
 
@@ -295,4 +297,85 @@ test("shouldAllowEmbeddingFallback prevents silent cross-provider vector mixing"
     }),
     true
   );
+});
+
+test("decomposeRequestIntoSubtasks selects unique agents, parallel/sequential modes, and enforces workspace isolation", () => {
+  const parallelPlan = decomposeRequestIntoSubtasks({
+    prompt: "Compare SaaS research options and analyze budget cost",
+    workspaceType: "business",
+  });
+  assert.equal(parallelPlan.executionMode, "parallel");
+  assert.equal(parallelPlan.requiresSynthesis, true);
+  assert.equal(parallelPlan.hasBlockedSubtask, false);
+  const ids = parallelPlan.subtasks.map((t) => t.agentId);
+  assert.equal(new Set(ids).size, ids.length);
+
+  const sequentialPlan = decomposeRequestIntoSubtasks({
+    prompt: "Plan API code architecture and run security audit",
+    workspaceType: "business",
+  });
+  assert.equal(sequentialPlan.executionMode, "sequential");
+  const secTask = sequentialPlan.subtasks.find(
+    (t) => t.agentId === "security_verification"
+  );
+  assert.ok(secTask);
+  assert.equal(secTask.executionGroup, 1);
+
+  const blockedPlan = decomposeRequestIntoSubtasks({
+    prompt: "Check personal routine",
+    workspaceType: "business",
+    requestedAgentIds: ["personal_assistant", "research"],
+  });
+  assert.equal(blockedPlan.hasBlockedSubtask, true);
+  assert.equal(blockedPlan.subtasks[0].status, "blocked");
+  assert.equal(blockedPlan.subtasks[1].status, "pending");
+});
+
+test("executeDelegatedPlan verifies full completion, skips blocked agents, and reports partial/failed accurately", async () => {
+  const order: string[] = [];
+  const sequentialPlan = decomposeRequestIntoSubtasks({
+    prompt: "Build API architecture and verify security",
+    workspaceType: "business",
+    requestedAgentIds: ["software_dev", "security_verification"],
+  });
+
+  const fullReport = await executeDelegatedPlan({
+    plan: sequentialPlan,
+    handlers: {
+      software_dev: async () => {
+        order.push("dev");
+        return { output: "Architecture drafted" };
+      },
+      security_verification: async () => {
+        order.push("sec");
+        return { output: "Permissions verified" };
+      },
+    },
+  });
+  assert.equal(fullReport.overallStatus, "completed");
+  assert.equal(fullReport.verifiedAllCompleted, true);
+  assert.equal(fullReport.completedCount, 2);
+  assert.deepEqual(order, ["dev", "sec"]);
+
+  let blockedHandlerRan = false;
+  const blockedPlan = decomposeRequestIntoSubtasks({
+    prompt: "Mix personal and research",
+    workspaceType: "business",
+    requestedAgentIds: ["personal_assistant", "research"],
+  });
+  const partialReport = await executeDelegatedPlan({
+    plan: blockedPlan,
+    handlers: {
+      personal_assistant: async () => {
+        blockedHandlerRan = true;
+        return { output: "Should never run" };
+      },
+      research: async () => ({ output: "Research complete" }),
+    },
+  });
+  assert.equal(blockedHandlerRan, false);
+  assert.equal(partialReport.overallStatus, "partial");
+  assert.equal(partialReport.verifiedAllCompleted, false);
+  assert.equal(partialReport.blockedCount, 1);
+  assert.equal(partialReport.completedCount, 1);
 });
