@@ -138,6 +138,8 @@ export async function decideGuardedAction(input: {
   }
 
   let finalExecutionStatus = initialExecutionStatus;
+  let updatedRollbackData: Record<string, unknown> | null =
+    (claimed.rollbackData as Record<string, unknown> | null) ?? null;
 
   if (input.decision === "rejected") {
     if (claimed.actionType === "workflow_run") {
@@ -167,13 +169,22 @@ export async function decideGuardedAction(input: {
           typeof claimed.previewPayload?.title === "string"
             ? claimed.previewPayload.title
             : claimed.title;
-        await db.insert(tasks).values({
-          userId: input.userId,
-          workspaceType: claimed.workspaceType,
-          title: taskTitle,
-          priority: "medium",
-          status: "pending",
-        });
+        const [createdTask] = await db
+          .insert(tasks)
+          .values({
+            userId: input.userId,
+            workspaceType: claimed.workspaceType,
+            title: taskTitle,
+            priority: "medium",
+            status: "pending",
+          })
+          .returning({ id: tasks.id });
+        if (createdTask?.id) {
+          updatedRollbackData = {
+            ...(updatedRollbackData ?? {}),
+            createdTaskId: createdTask.id,
+          };
+        }
         finalExecutionStatus = "executed";
       } else if (claimed.actionType === "create_github_issue") {
       const repo = String(claimed.previewPayload?.repo ?? "");
@@ -229,7 +240,10 @@ export async function decideGuardedAction(input: {
 
     await db
       .update(actionApprovals)
-      .set({ executionStatus: finalExecutionStatus })
+      .set({
+        executionStatus: finalExecutionStatus,
+        rollbackData: updatedRollbackData,
+      })
       .where(eq(actionApprovals.id, claimed.id));
   }
 
@@ -253,4 +267,91 @@ export async function decideGuardedAction(input: {
     ...claimed,
     executionStatus: finalExecutionStatus,
   };
+}
+
+
+const REVERSIBLE_ACTION_TYPES = new Set(["create_task"]);
+
+export async function rollbackGuardedAction(input: {
+  userId: string;
+  approvalId: string;
+  isOwner?: boolean;
+}) {
+  const [existing] = await db
+    .select()
+    .from(actionApprovals)
+    .where(
+      and(
+        eq(actionApprovals.id, input.approvalId),
+        eq(actionApprovals.userId, input.userId)
+      )
+    )
+    .limit(1);
+
+  if (!existing) {
+    return null;
+  }
+
+  if (existing.executionStatus !== "executed") {
+    return {
+      error: "Only executed actions can be rolled back.",
+      status: 409 as const,
+    };
+  }
+
+  if (!REVERSIBLE_ACTION_TYPES.has(existing.actionType)) {
+    return {
+      error: "This action type is not safely reversible.",
+      status: 422 as const,
+    };
+  }
+
+  const rollbackData =
+    (existing.rollbackData as Record<string, unknown> | null) ?? {};
+  const createdTaskId = rollbackData.createdTaskId;
+  if (typeof createdTaskId !== "string" || !createdTaskId) {
+    return {
+      error: "Rollback metadata is missing for this action.",
+      status: 422 as const,
+    };
+  }
+
+  const [deletedTask] = await db
+    .delete(tasks)
+    .where(and(eq(tasks.id, createdTaskId), eq(tasks.userId, input.userId)))
+    .returning({ id: tasks.id });
+
+  const [updated] = await db
+    .update(actionApprovals)
+    .set({
+      executionStatus: "rolled_back",
+      rollbackData: {
+        ...rollbackData,
+        rolledBackAt: new Date().toISOString(),
+        deletedTaskVerified: Boolean(deletedTask?.id),
+      },
+    })
+    .where(
+      and(
+        eq(actionApprovals.id, existing.id),
+        eq(actionApprovals.userId, input.userId)
+      )
+    )
+    .returning();
+
+  await recordAuditLog({
+    userId: input.userId,
+    workspaceType: existing.workspaceType as "personal" | "business",
+    action: "GUARDIAN_ACTION_ROLLBACK",
+    resource: `approval:${existing.id}`,
+    status: "success",
+    metadata: {
+      actionType: existing.actionType,
+      createdTaskId,
+      deletedTaskVerified: Boolean(deletedTask?.id),
+      isOwner: Boolean(input.isOwner),
+    },
+  });
+
+  return { approval: updated, status: 200 as const };
 }
