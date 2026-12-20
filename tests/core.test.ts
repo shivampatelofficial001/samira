@@ -27,6 +27,10 @@ import { executeDelegatedPlan } from "../src/lib/agents/executor.ts";
 import { isDuplicateMemoryContent, normalizeMemoryText } from "../src/lib/memory/dedup.ts";
 import { shouldAllowEmbeddingFallback } from "../src/lib/memory/embeddings.ts";
 import { buildProactiveRecommendations } from "../src/lib/proactive/signals.ts";
+import {
+  buildResearchBrief,
+  evaluateSourceConfidence,
+} from "../src/lib/research/engine.ts";
 
 test("classifyActionRisk enforces fail-closed high risk for unknown/external actions", () => {
   assert.equal(classifyActionRisk("financial_transfer"), "critical");
@@ -528,4 +532,52 @@ test("buildProactiveRecommendations prioritizes urgent signals, filters done tas
   });
   assert.equal(clear.recommendations.length, 1);
   assert.equal(clear.recommendations[0].id, "all-clear");
+});
+
+test("buildResearchBrief grounds citations honestly and flags missing or low-confidence sources", () => {
+  const highBrief = buildResearchBrief({
+    query: "pgvector HNSW indexing",
+    docs: [
+      {
+        title: "Neon pgvector Setup",
+        category: "technical",
+        content: "Use HNSW cosine index on 768-dim vectors.",
+        similarity: 0.84,
+        url: "https://neon.tech/docs",
+      },
+      {
+        title: "Samira Memory Schema",
+        category: "project_note",
+        content: "Stores embeddings in memories and knowledge_docs.",
+        similarity: 0.62,
+      },
+    ],
+  });
+  assert.equal(highBrief.confidence, "high");
+  assert.equal(highBrief.sources.length, 2);
+  assert.equal(highBrief.sources[0].id, "S1");
+  assert.ok(highBrief.citationMap[0].includes("[S1] Neon pgvector Setup"));
+  assert.ok(highBrief.verifiedFactsPrompt.includes("Cite matching sources inline"));
+
+  const emptyBrief = buildResearchBrief({
+    query: "Unseen external market stat",
+    docs: [],
+  });
+  assert.equal(emptyBrief.confidence, "insufficient");
+  assert.equal(emptyBrief.sources.length, 0);
+  assert.ok(emptyBrief.uncertainties.length >= 2);
+
+  assert.equal(
+    evaluateSourceConfidence([
+      {
+        id: "S1",
+        title: "Weak note",
+        category: "reference",
+        excerpt: "Tangential mention",
+        similarity: 0.42,
+        verified: true,
+      },
+    ]),
+    "low"
+  );
 });
