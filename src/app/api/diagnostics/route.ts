@@ -6,6 +6,7 @@ import { db } from "@/db";
 import { agentExecutions, auditLogs } from "@/db/schema";
 import { checkDailyTokenBudget } from "@/lib/ai/circuit-breaker";
 import { getAvailableProviders, type AIProviderName } from "@/lib/ai/provider";
+import { globalProviderHealth } from "@/lib/ai/provider-health";
 
 export async function GET() {
   const session = await auth();
@@ -101,6 +102,10 @@ export async function GET() {
     },
     ai: {
       providers,
+      providerHealth: providers.map((provider) => ({
+        provider,
+        healthy: globalProviderHealth.isHealthy(provider),
+      })),
       defaultProvider,
       usedToday: budget.usedToday,
       limit: budget.limit,
