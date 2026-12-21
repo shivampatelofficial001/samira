@@ -1,12 +1,9 @@
-import { SmokeyBackground, LoginForm } from "@/components/ui/login-form";
+import { LoginForm } from "@/components/ui/login-form";
 
 export default function LoginPage() {
   return (
-    <main className="relative min-h-dvh w-full overflow-hidden bg-[#0B1C30]">
-      <SmokeyBackground color="#3B2878" backdropBlurAmount="sm" />
-      <div className="relative z-10 flex items-center justify-center min-h-dvh w-full p-4">
-        <LoginForm />
-      </div>
+    <main className="min-h-dvh w-full bg-[#F3F2EF] text-[#18181B] flex items-center justify-center p-4">
+      <LoginForm />
     </main>
   );
 }

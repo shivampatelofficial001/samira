@@ -65,34 +65,34 @@ export function CommandPalette() {
 
       {open ? (
         <div
-          className="fixed inset-0 z-50 bg-[#0B1C30]/40 backdrop-blur-xs flex items-start justify-center pt-16 px-4"
+          className="fixed inset-0 z-50 bg-[#18181B]/40 backdrop-blur-xs flex items-start justify-center pt-16 px-4"
           onClick={() => setOpen(false)}
         >
           <div
-            className="w-full max-w-md rounded-xl border border-[#E2E8F0] bg-white shadow-2xl overflow-hidden"
+            className="w-full max-w-md rounded-xl border border-[#D6D3CD] bg-white shadow-2xl overflow-hidden"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="flex items-center gap-2.5 px-4 py-3 border-b border-[#E2E8F0] bg-[#F8FAFD]">
-              <Search className="h-4 w-4 text-[#0051DF] shrink-0" />
+            <div className="flex items-center gap-2.5 px-4 py-3 border-b border-[#D6D3CD] bg-[#FAF9F7]">
+              <Search className="h-4 w-4 text-[#A04E32] shrink-0" />
               <input
                 type="text"
                 autoFocus
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
                 placeholder="Jump to workspace, memory, or tool..."
-                className="flex-1 bg-transparent text-sm text-[#0B1C30] outline-none placeholder:text-[#94A3B8]"
+                className="flex-1 bg-transparent text-sm text-[#18181B] outline-none placeholder:text-[#94A3B8]"
               />
               <button
                 type="button"
                 onClick={() => setOpen(false)}
-                className="text-[#64748B] hover:text-[#0B1C30]"
+                className="text-[#6B6963] hover:text-[#18181B]"
               >
                 <X className="h-4 w-4" />
               </button>
             </div>
             <div className="max-h-72 overflow-y-auto p-2 space-y-0.5">
               {filtered.length === 0 ? (
-                <p className="py-6 text-center text-xs text-[#64748B]">
+                <p className="py-6 text-center text-xs text-[#6B6963]">
                   No matching destinations.
                 </p>
               ) : (
@@ -107,10 +107,10 @@ export function CommandPalette() {
                         setQuery("");
                         router.push(item.href);
                       }}
-                      className="w-full flex items-center justify-between gap-2 rounded-lg px-3 py-2 text-left text-xs font-medium text-[#0B1C30] hover:bg-[#EFF4FF] hover:text-[#0051DF] transition"
+                      className="w-full flex items-center justify-between gap-2 rounded-lg px-3 py-2 text-left text-xs font-medium text-[#18181B] hover:bg-[#EFF4FF] hover:text-[#A04E32] transition"
                     >
                       <span className="flex items-center gap-2.5">
-                        <Icon className="h-4 w-4 text-[#64748B]" />
+                        <Icon className="h-4 w-4 text-[#6B6963]" />
                         <span>{item.label}</span>
                       </span>
                       <span className="text-[10px] text-[#94A3B8]">

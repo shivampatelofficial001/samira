@@ -92,7 +92,7 @@ export default function DiagnosticsPage() {
     <div className="space-y-5">
       <header className="flex items-center justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-bold text-[#0B1C30]">
+          <h1 className="text-2xl font-bold text-[#18181B]">
             SAMIRA Self-Diagnostics
           </h1>
           <p className="text-sm text-[#434655]">
@@ -103,7 +103,7 @@ export default function DiagnosticsPage() {
           type="button"
           onClick={() => void load()}
           disabled={loading}
-          className="inline-flex items-center gap-2 rounded-full bg-white/85 border border-[#C3C5D8] px-4 py-2 text-xs font-semibold text-[#0051DF] shadow-xs hover:bg-white transition disabled:opacity-50"
+          className="inline-flex items-center gap-2 rounded-full bg-white/85 border border-[#C3C5D8] px-4 py-2 text-xs font-semibold text-[#A04E32] shadow-xs hover:bg-white transition disabled:opacity-50"
         >
           <RefreshCw className={`h-3.5 w-3.5 ${loading ? "animate-spin" : ""}`} />
           <span>Refresh</span>
@@ -126,7 +126,7 @@ export default function DiagnosticsPage() {
                   Database
                 </span>
               </div>
-              <p className="text-xl font-bold text-[#0B1C30]">
+              <p className="text-xl font-bold text-[#18181B]">
                 {data.database.healthy ? "Connected" : "Unreachable"}
               </p>
               <p className="text-xs text-[#434655] tabular-nums">
@@ -135,13 +135,13 @@ export default function DiagnosticsPage() {
             </article>
 
             <article className="bg-[#EFF0FF]/90 backdrop-blur-xl border border-white rounded-[22px] p-4 shadow-xs space-y-1.5">
-              <div className="flex items-center gap-2 text-[#0051DF]">
+              <div className="flex items-center gap-2 text-[#A04E32]">
                 <Sparkles className="h-4 w-4" />
                 <span className="text-xs font-semibold uppercase tracking-wide">
                   Primary AI
                 </span>
               </div>
-              <p className="text-xl font-bold text-[#0B1C30] capitalize">
+              <p className="text-xl font-bold text-[#18181B] capitalize">
                 {data.ai.defaultProvider}
               </p>
               <p className="text-xs text-[#434655]">
@@ -149,14 +149,14 @@ export default function DiagnosticsPage() {
               </p>
             </article>
 
-            <article className="bg-[#F4EEFF]/90 backdrop-blur-xl border border-white rounded-[22px] p-4 shadow-xs space-y-1.5">
-              <div className="flex items-center gap-2 text-[#603CE2]">
+            <article className="bg-[#ECEAE5]/90 backdrop-blur-xl border border-white rounded-[22px] p-4 shadow-xs space-y-1.5">
+              <div className="flex items-center gap-2 text-[#A04E32]">
                 <Activity className="h-4 w-4" />
                 <span className="text-xs font-semibold uppercase tracking-wide">
                   Daily Token Budget
                 </span>
               </div>
-              <p className="text-xl font-bold text-[#0B1C30] tabular-nums">
+              <p className="text-xl font-bold text-[#18181B] tabular-nums">
                 {tokenPercent}% used
               </p>
               <p className="text-xs text-[#434655] tabular-nums">
@@ -171,7 +171,7 @@ export default function DiagnosticsPage() {
                   Security (24h)
                 </span>
               </div>
-              <p className="text-xl font-bold text-[#0B1C30] tabular-nums">
+              <p className="text-xl font-bold text-[#18181B] tabular-nums">
                 {data.security24h.deniedCount} denied
               </p>
               <p className="text-xs text-[#434655] tabular-nums">
@@ -183,8 +183,8 @@ export default function DiagnosticsPage() {
           <section className="grid grid-cols-1 lg:grid-cols-2 gap-4">
             <div className="bg-white/75 backdrop-blur-xl border border-white rounded-[22px] p-5 shadow-xs space-y-3">
               <div className="flex items-center gap-2">
-                <Cpu className="h-4 w-4 text-[#0051DF]" />
-                <h2 className="text-base font-semibold text-[#0B1C30]">
+                <Cpu className="h-4 w-4 text-[#A04E32]" />
+                <h2 className="text-base font-semibold text-[#18181B]">
                   Recent Agent Executions
                 </h2>
               </div>
@@ -198,7 +198,7 @@ export default function DiagnosticsPage() {
                       className="rounded-xl bg-white/90 border border-[#C3C5D8]/60 px-3 py-2 flex items-center justify-between gap-2 text-xs"
                     >
                       <div className="min-w-0">
-                        <p className="font-semibold text-[#0B1C30] truncate">
+                        <p className="font-semibold text-[#18181B] truncate">
                           {a.agentName}
                         </p>
                         <p className="text-[#434655] truncate">
@@ -206,7 +206,7 @@ export default function DiagnosticsPage() {
                         </p>
                       </div>
                       <div className="text-right shrink-0">
-                        <span className="inline-block px-2 py-0.5 rounded-full bg-[#EFF0FF] text-[#0051DF] font-medium">
+                        <span className="inline-block px-2 py-0.5 rounded-full bg-[#EFF0FF] text-[#A04E32] font-medium">
                           {a.status}
                         </span>
                         <p className="text-[11px] text-[#434655] mt-0.5 tabular-nums">
@@ -221,8 +221,8 @@ export default function DiagnosticsPage() {
 
             <div className="bg-white/75 backdrop-blur-xl border border-white rounded-[22px] p-5 shadow-xs space-y-3">
               <div className="flex items-center gap-2">
-                <ShieldAlert className="h-4 w-4 text-[#795902]" />
-                <h2 className="text-base font-semibold text-[#0B1C30]">
+                <ShieldAlert className="h-4 w-4 text-[#7A5610]" />
+                <h2 className="text-base font-semibold text-[#18181B]">
                   Recent Audit Trail
                 </h2>
               </div>
@@ -236,7 +236,7 @@ export default function DiagnosticsPage() {
                       className="rounded-xl bg-white/90 border border-[#C3C5D8]/60 px-3 py-2 flex items-center justify-between gap-2 text-xs"
                     >
                       <div className="min-w-0">
-                        <p className="font-semibold text-[#0B1C30] truncate">
+                        <p className="font-semibold text-[#18181B] truncate">
                           {log.action}
                         </p>
                         <p className="text-[#434655] truncate">

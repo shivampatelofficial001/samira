@@ -112,16 +112,16 @@ export default function SettingsPage() {
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
         {/* Account & Voice Settings */}
         <SurfaceCard className="p-5 space-y-4">
-          <div className="flex items-center gap-2 border-b border-[#E2E8F0] pb-3">
-            <User className="h-4 w-4 text-[#0051DF]" />
-            <h2 className="text-sm font-semibold text-[#0B1C30]">
+          <div className="flex items-center gap-2 border-b border-[#D6D3CD] pb-3">
+            <User className="h-4 w-4 text-[#A04E32]" />
+            <h2 className="text-sm font-semibold text-[#18181B]">
               Account &amp; Voice Settings
             </h2>
           </div>
 
           <form onSubmit={handleSave} className="space-y-3.5">
             <div>
-              <label className="block text-xs font-medium text-[#475569] mb-1">
+              <label className="block text-xs font-medium text-[#4A4945] mb-1">
                 Display Name
               </label>
               <input
@@ -130,37 +130,37 @@ export default function SettingsPage() {
                 minLength={2}
                 value={name}
                 onChange={(e) => setName(e.target.value)}
-                className="w-full rounded-lg border border-[#CBD5E1] bg-[#F8FAFD] px-3 py-2 text-sm text-[#0B1C30] outline-none focus:border-[#0051DF]"
+                className="w-full rounded-lg border border-[#BDB9B0] bg-[#ECEAE5] px-3 py-2 text-sm text-[#18181B] outline-none focus:border-[#A04E32]"
               />
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
-                <label className="block text-xs font-medium text-[#475569] mb-1">
+                <label className="block text-xs font-medium text-[#4A4945] mb-1">
                   Email
                 </label>
                 <input
                   type="email"
                   disabled
                   value={email}
-                  className="w-full rounded-lg border border-[#E2E8F0] bg-[#F1F5F9] px-3 py-2 text-xs text-[#64748B]"
+                  className="w-full rounded-lg border border-[#D6D3CD] bg-[#F1F5F9] px-3 py-2 text-xs text-[#6B6963]"
                 />
               </div>
               <div>
-                <label className="block text-xs font-medium text-[#475569] mb-1">
+                <label className="block text-xs font-medium text-[#4A4945] mb-1">
                   Role
                 </label>
                 <input
                   type="text"
                   disabled
                   value={role}
-                  className="w-full rounded-lg border border-[#E2E8F0] bg-[#F1F5F9] px-3 py-2 text-xs text-[#64748B] capitalize"
+                  className="w-full rounded-lg border border-[#D6D3CD] bg-[#F1F5F9] px-3 py-2 text-xs text-[#6B6963] capitalize"
                 />
               </div>
             </div>
 
             <div>
-              <label className="block text-xs font-medium text-[#475569] mb-1">
+              <label className="block text-xs font-medium text-[#4A4945] mb-1">
                 Default Language &amp; Voice Locale
               </label>
               <div className="flex flex-wrap items-center gap-2">
@@ -169,27 +169,23 @@ export default function SettingsPage() {
                   onChange={(e) =>
                     setPreferredLanguage(e.target.value as "gu" | "hi" | "en")
                   }
-                  className="flex-1 rounded-lg border border-[#CBD5E1] bg-[#F8FAFD] px-3 py-2 text-xs text-[#0B1C30]"
+                  className="flex-1 rounded-lg border border-[#BDB9B0] bg-[#ECEAE5] px-3 py-2 text-xs text-[#18181B]"
                 >
-                  <option value="gu">Gujarati (ગુજરાતી · gu-IN)</option>
-                  <option value="hi">Hindi (हिन्दी · hi-IN)</option>
+                  <option value="gu">Gujarati (gu-IN)</option>
+                  <option value="hi">Hindi (hi-IN)</option>
                   <option value="en">English (en-IN)</option>
                 </select>
                 <button
                   type="button"
                   onClick={() =>
                     speakText(
-                      preferredLanguage === "gu"
-                        ? "નમસ્તે શિવમ, હું સમીરા છું."
-                        : preferredLanguage === "hi"
-                        ? "नमस्ते शिवम, मैं समीरा हूँ।"
-                        : "Hello Shivam, I am Samira.",
+                      "Hello Shivam, I am Samira. Voice output is active.",
                       preferredLanguage
                     )
                   }
-                  className="inline-flex items-center gap-1.5 rounded-lg border border-[#E2E8F0] bg-white hover:border-[#0051DF] px-3 py-2 text-xs font-medium text-[#0B1C30]"
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-[#D6D3CD] bg-white hover:border-[#A04E32] px-3 py-2 text-xs font-medium text-[#18181B]"
                 >
-                  <Volume2 className="h-3.5 w-3.5 text-[#0051DF]" />
+                  <Volume2 className="h-3.5 w-3.5 text-[#A04E32]" />
                   <span>Test Voice</span>
                 </button>
               </div>
@@ -198,7 +194,7 @@ export default function SettingsPage() {
             <button
               type="submit"
               disabled={saving}
-              className="inline-flex items-center gap-1.5 rounded-lg bg-[#0051DF] hover:bg-[#0044BD] text-white px-4 py-2 text-xs font-medium disabled:opacity-50"
+              className="inline-flex items-center gap-1.5 rounded-lg bg-[#A04E32] hover:bg-[#884028] text-white px-4 py-2 text-xs font-medium disabled:opacity-50"
             >
               <Save className="h-3.5 w-3.5" />
               <span>{saving ? "Saving..." : "Save Account Settings"}</span>
@@ -208,10 +204,10 @@ export default function SettingsPage() {
 
         {/* AI Provider Settings & Quota */}
         <SurfaceCard className="p-5 space-y-4">
-          <div className="flex items-center justify-between border-b border-[#E2E8F0] pb-3">
+          <div className="flex items-center justify-between border-b border-[#D6D3CD] pb-3">
             <div className="flex items-center gap-2">
-              <Cpu className="h-4 w-4 text-[#0051DF]" />
-              <h2 className="text-sm font-semibold text-[#0B1C30]">
+              <Cpu className="h-4 w-4 text-[#A04E32]" />
+              <h2 className="text-sm font-semibold text-[#18181B]">
                 AI Provider &amp; Quota Settings
               </h2>
             </div>
@@ -222,16 +218,16 @@ export default function SettingsPage() {
 
           {aiStatus ? (
             <div className="space-y-3">
-              <div className="rounded-lg border border-[#E2E8F0] bg-[#F8FAFD] p-3 flex items-center justify-between">
-                <span className="text-xs text-[#475569]">Daily Hard Quota (IST)</span>
-                <span className="font-sans tabular-nums text-xs font-semibold text-[#0B1C30]">
+              <div className="rounded-lg border border-[#D6D3CD] bg-[#ECEAE5] p-3 flex items-center justify-between">
+                <span className="text-xs text-[#4A4945]">Daily Hard Quota (IST)</span>
+                <span className="font-sans tabular-nums text-xs font-semibold text-[#18181B]">
                   {aiStatus.usedToday.toLocaleString()} /{" "}
                   {aiStatus.limit.toLocaleString()}
                 </span>
               </div>
 
               <div>
-                <p className="text-xs font-medium text-[#475569] mb-1.5">
+                <p className="text-xs font-medium text-[#4A4945] mb-1.5">
                   Usage Breakdown Today
                 </p>
                 {aiStatus.breakdown && aiStatus.breakdown.length > 0 ? (
@@ -239,33 +235,33 @@ export default function SettingsPage() {
                     {aiStatus.breakdown.map((row, idx) => (
                       <div
                         key={idx}
-                        className="rounded-lg border border-[#E2E8F0] bg-[#F8FAFD] px-3 py-2 flex items-center justify-between text-xs"
+                        className="rounded-lg border border-[#D6D3CD] bg-[#ECEAE5] px-3 py-2 flex items-center justify-between text-xs"
                       >
-                        <span className="font-sans tabular-nums text-[#0B1C30] truncate">
+                        <span className="font-sans tabular-nums text-[#18181B] truncate">
                           {row.provider} · {row.model}
                         </span>
-                        <span className="font-sans tabular-nums text-[#0051DF] shrink-0">
+                        <span className="font-sans tabular-nums text-[#A04E32] shrink-0">
                           {row.totalTokens.toLocaleString()} tok ({row.requests}x)
                         </span>
                       </div>
                     ))}
                   </div>
                 ) : (
-                  <p className="text-xs text-[#64748B]">No AI requests recorded today.</p>
+                  <p className="text-xs text-[#6B6963]">No AI requests recorded today.</p>
                 )}
               </div>
             </div>
           ) : (
-            <div className="h-24 rounded-lg bg-[#F8FAFD] animate-pulse" />
+            <div className="h-24 rounded-lg bg-[#ECEAE5] animate-pulse" />
           )}
         </SurfaceCard>
       </div>
 
       {/* Honest Integrations Status */}
       <SurfaceCard className="p-5 space-y-4">
-        <div className="flex items-center gap-2 border-b border-[#E2E8F0] pb-3">
-          <Globe className="h-4 w-4 text-[#C9A24B]" />
-          <h2 className="text-sm font-semibold text-[#0B1C30]">
+        <div className="flex items-center gap-2 border-b border-[#D6D3CD] pb-3">
+          <Globe className="h-4 w-4 text-[#A04E32]" />
+          <h2 className="text-sm font-semibold text-[#18181B]">
             Integrations &amp; Credentials Status
           </h2>
         </div>
@@ -305,13 +301,13 @@ export default function SettingsPage() {
           ].map((item) => (
             <div
               key={item.name}
-              className="rounded-lg border border-[#E2E8F0] bg-[#F8FAFD] p-3.5 flex items-start justify-between gap-2"
+              className="rounded-lg border border-[#D6D3CD] bg-[#ECEAE5] p-3.5 flex items-start justify-between gap-2"
             >
               <div className="min-w-0">
-                <p className="text-xs font-semibold text-[#0B1C30]">
+                <p className="text-xs font-semibold text-[#18181B]">
                   {item.name}
                 </p>
-                <p className="text-[11px] font-sans tabular-nums text-[#64748B] mt-0.5 truncate">
+                <p className="text-[11px] font-sans tabular-nums text-[#6B6963] mt-0.5 truncate">
                   {item.detail}
                 </p>
               </div>

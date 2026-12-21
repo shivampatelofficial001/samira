@@ -1,18 +1,15 @@
 import { after, NextResponse } from "next/server";
 import { streamText } from "ai";
 import { z } from "zod";
-import { and, desc, eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { auth } from "@/auth";
 import { db } from "@/db";
 import {
-  actionApprovals,
   conversations,
-  knowledgeDocs,
   messages as messagesTable,
-  projects,
-  tasks,
 } from "@/db/schema";
-import { getAvailableProviders, resolveAIModel } from "@/lib/ai/provider";
+import { getHealthyProviders, resolveAIModel } from "@/lib/ai/provider";
+import { globalProviderHealth } from "@/lib/ai/provider-health";
 import {
   checkDailyTokenBudget,
   finalizeTokenReservation,
@@ -20,12 +17,14 @@ import {
   reserveDailyTokenBudget,
 } from "@/lib/ai/circuit-breaker";
 import { buildSamiraSystemPrompt } from "@/lib/ai/prompts";
+import { extractAndSaveImportantMemory } from "@/lib/memory/engine";
 import {
-  extractAndSaveImportantMemory,
-  searchRelevantMemories,
-} from "@/lib/memory/engine";
+  buildWorkspaceContext,
+  formatContextSections,
+} from "@/lib/brain/context";
 import { recordAgentExecution } from "@/lib/agents/orchestrator";
 import { planBrainExecution } from "@/lib/brain/router";
+import { buildResearchBrief } from "@/lib/research/engine";
 import type { AgentId } from "@/lib/agents/registry";
 import { recordAuditLog } from "@/lib/audit";
 import { checkAtomicRateLimit, parseJsonBody } from "@/lib/validation";
@@ -60,6 +59,8 @@ const chatRequestSchema = z.object({
 
 export async function POST(request: Request) {
   const startedAt = Date.now();
+  let activeReservationId: string | null = null;
+  let reservationSettled = false;
   try {
     const session = await auth();
     if (!session?.user?.id) {
@@ -82,11 +83,13 @@ export async function POST(request: Request) {
     const { workspace, language, provider, tier, agentId, messages, attachment } = parsed.data;
     const latestUserMessage = messages[messages.length - 1];
 
+    const healthyProviders = getHealthyProviders();
     const brainPlan = planBrainExecution({
       prompt: latestUserMessage.content,
       workspaceType: workspace,
       language,
       requestedProvider: provider,
+      availableProviders: healthyProviders,
       requestedAgentId: agentId as AgentId | undefined,
     });
     const plan = brainPlan.orchestration;
@@ -127,7 +130,10 @@ export async function POST(request: Request) {
         { status: 429 }
       );
     }
-    const resolved = resolveAIModel(provider, effectiveTier);
+    const resolved = resolveAIModel(
+      provider ?? brainPlan.recommendedProvider,
+      effectiveTier
+    );
 
     let conversationId = parsed.data.conversationId;
 
@@ -205,6 +211,7 @@ export async function POST(request: Request) {
       );
     }
     const reservationId = reservation.reservationId;
+    activeReservationId = reservationId;
 
     await db.insert(messagesTable).values({
       conversationId,
@@ -213,137 +220,27 @@ export async function POST(request: Request) {
       content: latestUserMessage.content,
     });
 
-    const [
-      relevantMemories,
-      workspaceDocs,
-      recentTasks,
-      userProjects,
-      pendingApprovals,
-    ] = await Promise.all([
-      brainPlan.contextNeeds.memory
-        ? searchRelevantMemories({
-            userId,
-            workspaceType: workspace,
+    const workspaceContext = await buildWorkspaceContext({
+      userId,
+      workspaceType: workspace,
+      query: latestUserMessage.content,
+      contextNeeds: brainPlan.contextNeeds,
+    });
+
+    const intentGuidance =
+      brainPlan.intentType === "action"
+        ? "\n\nIntent Mode: ACTION. Do not claim any external action, email, GitHub issue, or workflow has been executed unless a verified tool or Action Guardian approval explicitly confirms completion."
+        : brainPlan.intentType === "research"
+        ? "\n\nIntent Mode: RESEARCH. Clearly distinguish verified facts from assumptions or uncertain information, and never fabricate sources, metrics, or document contents."
+        : "";
+
+    const researchBrief =
+      brainPlan.intentType === "research"
+        ? buildResearchBrief({
             query: latestUserMessage.content,
-            limit: 3,
+            docs: workspaceContext.workspaceDocs,
           })
-        : Promise.resolve([]),
-      brainPlan.contextNeeds.knowledge
-        ? db
-            .select({
-              title: knowledgeDocs.title,
-              category: knowledgeDocs.category,
-              content: knowledgeDocs.content,
-            })
-            .from(knowledgeDocs)
-            .where(
-              and(
-                eq(knowledgeDocs.userId, userId),
-                eq(knowledgeDocs.workspaceType, workspace)
-              )
-            )
-            .orderBy(desc(knowledgeDocs.updatedAt))
-            .limit(3)
-        : Promise.resolve([]),
-      brainPlan.contextNeeds.tasks
-        ? db
-            .select({
-              title: tasks.title,
-              status: tasks.status,
-              priority: tasks.priority,
-              dueAt: tasks.dueAt,
-            })
-            .from(tasks)
-            .where(
-              and(
-                eq(tasks.userId, userId),
-                eq(tasks.workspaceType, workspace)
-              )
-            )
-            .orderBy(desc(tasks.updatedAt))
-            .limit(12)
-        : Promise.resolve([]),
-      brainPlan.contextNeeds.projects
-        ? db
-            .select({
-              name: projects.name,
-              status: projects.status,
-              githubRepo: projects.githubRepo,
-            })
-            .from(projects)
-            .where(and(eq(projects.userId, userId), eq(projects.workspaceType, workspace)))
-            .orderBy(desc(projects.updatedAt))
-            .limit(5)
-        : Promise.resolve([]),
-      db
-        .select({
-          title: actionApprovals.title,
-          actionType: actionApprovals.actionType,
-          riskLevel: actionApprovals.riskLevel,
-          approvalStatus: actionApprovals.approvalStatus,
-        })
-        .from(actionApprovals)
-        .where(
-          and(
-            eq(actionApprovals.userId, userId),
-            eq(actionApprovals.workspaceType, workspace),
-            eq(actionApprovals.approvalStatus, "pending")
-          )
-        )
-        .orderBy(desc(actionApprovals.createdAt))
-        .limit(3),
-    ]);
-
-    const openTasks = recentTasks
-      .filter((t) => t.status !== "completed" && t.status !== "done")
-      .slice(0, 8);
-    const liveTaskContext =
-      openTasks.length > 0
-        ? "\n\nOpen Workspace Tasks:\n" +
-          openTasks
-            .map(
-              (t) =>
-                `- [${t.priority}] ${t.title} (${t.status}${t.dueAt ? ", due " + new Date(t.dueAt).toLocaleDateString("en-IN") : ""})`
-            )
-            .join("\n")
-        : "";
-    const liveProjectContext =
-      userProjects.length > 0
-        ? "\n\nAlphabet Infosystems & Active Projects:\n" +
-          userProjects
-            .map(
-              (p) =>
-                `- ${p.name} [${p.status}]${p.githubRepo ? " (" + p.githubRepo + ")" : ""}`
-            )
-            .join("\n")
-        : "";
-    const liveApprovalContext =
-      pendingApprovals.length > 0
-        ? "\n\nPending Action Guardian Approvals:\n" +
-          pendingApprovals
-            .map((a) => `- [${a.riskLevel}] ${a.title} (${a.actionType})`)
-            .join("\n")
-        : "";
-    const founderIdentityContext =
-      "\n\nCore Founder & Company Context: Shivam Patel is the Founder of Alphabet Infosystems (core services: Website Development, ERP Systems, SaaS Products, AI Automation, Business Software Solutions).";
-
-    const memoryContext =
-      relevantMemories.length > 0
-        ? "\n\nRelevant Long-Term Memories:\n" +
-          relevantMemories
-            .map((m) => `- [${m.category}] ${m.title}: ${m.content.slice(0, 150)}`)
-            .join("\n")
-        : "";
-
-    const knowledgeContext =
-      workspaceDocs.length > 0
-        ? "\n\nRelevant Knowledge Center Notes:\n" +
-          workspaceDocs
-            .map((d) => `- [${d.category}] ${d.title}: ${d.content.slice(0, 180)}`)
-            .join("\n")
-        : "";
-
-    const agentContext = `\n\nActive Agent: ${plan.agent.name}\nRole Guidance: ${plan.agent.systemGuidance}`;
+        : null;
 
     const system =
       buildSamiraSystemPrompt({
@@ -351,19 +248,18 @@ export async function POST(request: Request) {
         language,
         workspace,
       }) +
-      founderIdentityContext +
-      agentContext +
-      memoryContext +
-      knowledgeContext +
-      liveTaskContext +
-      liveProjectContext +
-      liveApprovalContext;
+      intentGuidance +
+      (researchBrief ? researchBrief.verifiedFactsPrompt : "") +
+      formatContextSections({
+        agent: plan.agent,
+        context: workspaceContext,
+      });
 
     let activeResolved = resolved;
     let result;
     const candidateProviders = [
       resolved.provider,
-      ...getAvailableProviders().filter((p) => p !== resolved.provider),
+      ...getHealthyProviders().filter((p) => p !== resolved.provider),
     ];
     let lastStreamError: unknown = null;
 
@@ -411,7 +307,31 @@ ${attachment.textContent}`,
               : m.content,
         };
       }),
+      onError: ({ error }) => {
+        globalProviderHealth.recordFailure(activeResolved.provider);
+        console.warn(
+          `[ChatAPI] Stream error on provider ${activeResolved.provider}:`,
+          error
+        );
+        if (!reservationSettled) {
+          reservationSettled = true;
+          after(async () => {
+            await releaseTokenReservation(reservationId);
+            await recordAgentExecution({
+              userId,
+              conversationId,
+              workspaceType: workspace,
+              agent: plan.agent,
+              intent: plan.intent,
+              status: "error",
+              durationMs: Date.now() - startedAt,
+            });
+          });
+        }
+      },
       onFinish: ({ text, usage }) => {
+        globalProviderHealth.recordSuccess(activeResolved.provider);
+        reservationSettled = true;
         after(async () => {
           if (text.trim()) {
             await db.insert(messagesTable).values({
@@ -465,11 +385,13 @@ ${attachment.textContent}`,
         break;
       } catch (streamErr) {
         lastStreamError = streamErr;
+        globalProviderHealth.recordFailure(candidate);
         console.warn(`[ChatAPI] Provider ${candidate} failed, trying fallback:`, streamErr);
       }
     }
 
     if (!result) {
+      reservationSettled = true;
       await releaseTokenReservation(reservationId);
       throw lastStreamError ?? new Error("All configured AI providers failed.");
     }
@@ -483,9 +405,17 @@ ${attachment.textContent}`,
         "X-Samira-Agent-Id": plan.agent.id,
         "X-Samira-Agent-Name": plan.agent.name,
         "X-Samira-Fallback": String(activeResolved.fallbackUsed || activeResolved.provider !== resolved.provider),
+        "X-Samira-Knowledge-Mode": workspaceContext.knowledgeMode,
+        "X-Samira-Intent": brainPlan.intentType,
+        "X-Samira-Verification-Required": String(brainPlan.requiresVerification),
+        ...(researchBrief ? { "X-Samira-Research-Confidence": researchBrief.confidence } : {}),
       },
     });
   } catch (error) {
+    if (activeReservationId && !reservationSettled) {
+      reservationSettled = true;
+      await releaseTokenReservation(activeReservationId);
+    }
     console.error("[ChatAPI] Error:", error);
     return NextResponse.json(
       { error: "Unable to process chat request right now." },

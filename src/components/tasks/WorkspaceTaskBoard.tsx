@@ -86,9 +86,9 @@ export function WorkspaceTaskBoard({
   }
 
   return (
-    <div className="bg-white rounded-2xl p-5 border border-[#E4E0EE] shadow-[0_1px_2px_rgba(0,0,0,0.03)] space-y-4">
+    <div className="bg-white rounded-2xl p-5 border border-[#D6D3CD] shadow-[0_1px_2px_rgba(0,0,0,0.03)] space-y-4">
       <div className="flex items-center justify-between">
-        <h2 className="text-sm font-semibold text-[#0B1C30]">
+        <h2 className="text-sm font-semibold text-[#18181B]">
           {workspaceType === "business"
             ? "Alphabet Infosystems Tasks"
             : "Personal Tasks & Reminders"}
@@ -104,7 +104,7 @@ export function WorkspaceTaskBoard({
           value={title}
           onChange={(e) => setTitle(e.target.value)}
           placeholder="Add a new task..."
-          className="flex-1 rounded-xl border border-[#E4E0EE] bg-[#FAFBFD] px-3 py-2 text-sm outline-none focus:border-[#0051DF] focus:bg-white"
+          className="flex-1 rounded-xl border border-[#D6D3CD] bg-[#FAFBFD] px-3 py-2 text-sm outline-none focus:border-[#A04E32] focus:bg-white"
         />
         <div className="flex gap-2">
           <select
@@ -112,7 +112,7 @@ export function WorkspaceTaskBoard({
             onChange={(e) =>
               setPriority(e.target.value as "low" | "medium" | "high")
             }
-            className="rounded-xl border border-[#E4E0EE] bg-[#F4F2F9] px-2.5 py-2 text-xs font-medium outline-none"
+            className="rounded-xl border border-[#D6D3CD] bg-[#F3F2EF] px-2.5 py-2 text-xs font-medium outline-none"
           >
             <option value="high">High</option>
             <option value="medium">Medium</option>
@@ -121,7 +121,7 @@ export function WorkspaceTaskBoard({
           <button
             type="submit"
             disabled={saving || !title.trim()}
-            className="inline-flex items-center gap-1.5 rounded-xl bg-[#0051DF] hover:bg-[#0044BD] shadow-[0_6px_18px_rgba(0,81,223,0.22)] text-white px-3.5 py-2 text-xs font-medium disabled:opacity-50"
+            className="inline-flex items-center gap-1.5 rounded-xl bg-[#A04E32] hover:bg-[#884028] shadow-[0_6px_18px_rgba(0,81,223,0.22)] text-white px-3.5 py-2 text-xs font-medium disabled:opacity-50"
           >
             <Plus className="h-3.5 w-3.5" />
             <span>Add</span>
@@ -132,13 +132,13 @@ export function WorkspaceTaskBoard({
       {!loading && tasks.length > 0 && (
         <div className="flex flex-wrap items-center gap-2 pb-1">
           <div className="relative flex-1 min-w-[160px]">
-            <Search className="w-3.5 h-3.5 text-[#64748B] absolute left-3 top-1/2 -translate-y-1/2" />
+            <Search className="w-3.5 h-3.5 text-[#6B6963] absolute left-3 top-1/2 -translate-y-1/2" />
             <input
               type="text"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder="Filter tasks..."
-              className="w-full rounded-full border border-[#E4E0EE] bg-[#F4F2F9]/60 pl-8 pr-3 py-1.5 text-xs text-[#0B1C30] outline-none focus:border-[#0051DF] focus:bg-white"
+              className="w-full rounded-full border border-[#D6D3CD] bg-[#F3F2EF]/60 pl-8 pr-3 py-1.5 text-xs text-[#18181B] outline-none focus:border-[#A04E32] focus:bg-white"
             />
           </div>
           <div className="flex items-center gap-1">
@@ -149,8 +149,8 @@ export function WorkspaceTaskBoard({
                 onClick={() => setPriorityFilter(p)}
                 className={`rounded-full px-2.5 py-1 text-[11px] font-medium capitalize border transition-colors ${
                   priorityFilter === p
-                    ? "bg-[#EAE6F5] border-[#3B2878]/25 text-[#3B2878]"
-                    : "bg-white border-[#E4E0EE] text-[#64748B]"
+                    ? "bg-[#F5ECE8] border-[#884028]/25 text-[#884028]"
+                    : "bg-white border-[#D6D3CD] text-[#6B6963]"
                 }`}
               >
                 {p}
@@ -165,8 +165,8 @@ export function WorkspaceTaskBoard({
                 onClick={() => setStatusFilter(st)}
                 className={`rounded-full px-2.5 py-1 text-[11px] font-medium capitalize border transition-colors ${
                   statusFilter === st
-                    ? "bg-[#0B1C30] border-[#0B1C30] text-white"
-                    : "bg-white border-[#E4E0EE] text-[#64748B]"
+                    ? "bg-[#18181B] border-[#18181B] text-white"
+                    : "bg-white border-[#D6D3CD] text-[#6B6963]"
                 }`}
               >
                 {st}
@@ -177,9 +177,9 @@ export function WorkspaceTaskBoard({
       )}
 
       {loading ? (
-        <p className="text-xs text-[#64748B]">Loading tasks...</p>
+        <p className="text-xs text-[#6B6963]">Loading tasks...</p>
       ) : tasks.length === 0 ? (
-        <p className="text-xs text-[#64748B] py-3">
+        <p className="text-xs text-[#6B6963] py-3">
           No tasks yet in this workspace.
         </p>
       ) : (
@@ -211,7 +211,7 @@ export function WorkspaceTaskBoard({
                   )}
                   <span
                     className={`text-sm truncate ${
-                      done ? "line-through text-neutral-400" : "text-[#0B1C30]"
+                      done ? "line-through text-neutral-400" : "text-[#18181B]"
                     }`}
                   >
                     {task.title}
@@ -224,7 +224,7 @@ export function WorkspaceTaskBoard({
                         ? "bg-rose-50 text-rose-700"
                         : task.priority === "medium"
                         ? "bg-amber-50 text-amber-700"
-                        : "bg-[#F4F2F9] text-[#4A5568]"
+                        : "bg-[#F3F2EF] text-[#4A4945]"
                     }`}
                   >
                     {task.priority}

@@ -6,8 +6,20 @@ import { isSafeGithubRepo } from "@/lib/validation";
 import { sendTransactionalEmail } from "@/lib/email/resend";
 import { executeWorkflowRun } from "@/lib/workflows/engine";
 
-import { classifyActionRisk, type RiskLevel } from "./risk";
-export { classifyActionRisk, type RiskLevel };
+import {
+  canRollbackAction,
+  classifyActionRisk,
+  isActionReversible,
+  isOwnerOnlyAction,
+  type RiskLevel,
+} from "./risk";
+export {
+  canRollbackAction,
+  classifyActionRisk,
+  isActionReversible,
+  isOwnerOnlyAction,
+  type RiskLevel,
+};
 
 export async function proposeGuardedAction(input: {
   userId: string;
@@ -61,7 +73,43 @@ export async function decideGuardedAction(input: {
   userId: string;
   approvalId: string;
   decision: "approved" | "rejected";
+  isOwner?: boolean;
 }) {
+  if (input.decision === "approved" && !input.isOwner) {
+    const [pendingCheck] = await db
+      .select({
+        id: actionApprovals.id,
+        actionType: actionApprovals.actionType,
+        workspaceType: actionApprovals.workspaceType,
+        riskLevel: actionApprovals.riskLevel,
+      })
+      .from(actionApprovals)
+      .where(
+        and(
+          eq(actionApprovals.id, input.approvalId),
+          eq(actionApprovals.userId, input.userId),
+          eq(actionApprovals.approvalStatus, "pending")
+        )
+      )
+      .limit(1);
+
+    if (pendingCheck && isOwnerOnlyAction(pendingCheck.actionType)) {
+      await recordAuditLog({
+        userId: input.userId,
+        workspaceType: pendingCheck.workspaceType as "personal" | "business",
+        action: "GUARDIAN_ACTION_DENIED",
+        resource: `approval:${pendingCheck.id}`,
+        status: "denied",
+        metadata: {
+          actionType: pendingCheck.actionType,
+          riskLevel: pendingCheck.riskLevel,
+          reason: "owner_role_required",
+        },
+      });
+      return { forbidden: true as const };
+    }
+  }
+
   const initialExecutionStatus =
     input.decision === "approved" ? "executing" : "cancelled";
 
@@ -100,6 +148,8 @@ export async function decideGuardedAction(input: {
   }
 
   let finalExecutionStatus = initialExecutionStatus;
+  let updatedRollbackData: Record<string, unknown> | null =
+    (claimed.rollbackData as Record<string, unknown> | null) ?? null;
 
   if (input.decision === "rejected") {
     if (claimed.actionType === "workflow_run") {
@@ -129,13 +179,22 @@ export async function decideGuardedAction(input: {
           typeof claimed.previewPayload?.title === "string"
             ? claimed.previewPayload.title
             : claimed.title;
-        await db.insert(tasks).values({
-          userId: input.userId,
-          workspaceType: claimed.workspaceType,
-          title: taskTitle,
-          priority: "medium",
-          status: "pending",
-        });
+        const [createdTask] = await db
+          .insert(tasks)
+          .values({
+            userId: input.userId,
+            workspaceType: claimed.workspaceType,
+            title: taskTitle,
+            priority: "medium",
+            status: "pending",
+          })
+          .returning({ id: tasks.id });
+        if (createdTask?.id) {
+          updatedRollbackData = {
+            ...(updatedRollbackData ?? {}),
+            createdTaskId: createdTask.id,
+          };
+        }
         finalExecutionStatus = "executed";
       } else if (claimed.actionType === "create_github_issue") {
       const repo = String(claimed.previewPayload?.repo ?? "");
@@ -191,7 +250,10 @@ export async function decideGuardedAction(input: {
 
     await db
       .update(actionApprovals)
-      .set({ executionStatus: finalExecutionStatus })
+      .set({
+        executionStatus: finalExecutionStatus,
+        rollbackData: updatedRollbackData,
+      })
       .where(eq(actionApprovals.id, claimed.id));
   }
 
@@ -215,4 +277,81 @@ export async function decideGuardedAction(input: {
     ...claimed,
     executionStatus: finalExecutionStatus,
   };
+}
+
+
+export async function rollbackGuardedAction(input: {
+  userId: string;
+  approvalId: string;
+  isOwner?: boolean;
+}) {
+  const [existing] = await db
+    .select()
+    .from(actionApprovals)
+    .where(
+      and(
+        eq(actionApprovals.id, input.approvalId),
+        eq(actionApprovals.userId, input.userId)
+      )
+    )
+    .limit(1);
+
+  if (!existing) {
+    return null;
+  }
+
+  const rollbackData =
+    (existing.rollbackData as Record<string, unknown> | null) ?? {};
+  const check = canRollbackAction({
+    actionType: existing.actionType,
+    executionStatus: existing.executionStatus,
+    rollbackData,
+  });
+  if (!check.allowed) {
+    return {
+      error: check.reason ?? "Action cannot be rolled back.",
+      status: check.status === 409 ? (409 as const) : (422 as const),
+    };
+  }
+
+  const createdTaskId = String(rollbackData.createdTaskId);
+
+  const [deletedTask] = await db
+    .delete(tasks)
+    .where(and(eq(tasks.id, createdTaskId), eq(tasks.userId, input.userId)))
+    .returning({ id: tasks.id });
+
+  const [updated] = await db
+    .update(actionApprovals)
+    .set({
+      executionStatus: "rolled_back",
+      rollbackData: {
+        ...rollbackData,
+        rolledBackAt: new Date().toISOString(),
+        deletedTaskVerified: Boolean(deletedTask?.id),
+      },
+    })
+    .where(
+      and(
+        eq(actionApprovals.id, existing.id),
+        eq(actionApprovals.userId, input.userId)
+      )
+    )
+    .returning();
+
+  await recordAuditLog({
+    userId: input.userId,
+    workspaceType: existing.workspaceType as "personal" | "business",
+    action: "GUARDIAN_ACTION_ROLLBACK",
+    resource: `approval:${existing.id}`,
+    status: "success",
+    metadata: {
+      actionType: existing.actionType,
+      createdTaskId,
+      deletedTaskVerified: Boolean(deletedTask?.id),
+      isOwner: Boolean(input.isOwner),
+    },
+  });
+
+  return { approval: updated, status: 200 as const };
 }

@@ -23,8 +23,13 @@ export function isSpeechSynthesisSupported(): boolean {
 let activeSpeechRun = 0;
 let activeAudio: HTMLAudioElement | null = null;
 let activeAudioUrl: string | null = null;
+let activeFetchController: AbortController | null = null;
 
 function cleanupActiveAudio(): void {
+  if (activeFetchController) {
+    activeFetchController.abort();
+    activeFetchController = null;
+  }
   if (activeAudio) {
     activeAudio.pause();
     activeAudio.src = "";
@@ -36,7 +41,7 @@ function cleanupActiveAudio(): void {
   }
 }
 
-function cleanTextForSpeech(raw: string): string {
+export function cleanTextForSpeech(raw: string): string {
   return raw
     .replace(/\`\`\`[\s\S]*?\`\`\`/g, " ")
     .replace(/\`([^\`]+)\`/g, "$1")
@@ -46,7 +51,7 @@ function cleanTextForSpeech(raw: string): string {
     .trim();
 }
 
-function splitIntoSpeechChunks(text: string, maxLen = 180): string[] {
+export function splitIntoSpeechChunks(text: string, maxLen = 180): string[] {
   const parts = text
     .split(/(?<=[।.?!\n])\s+/)
     .map((s) => s.trim())
@@ -147,13 +152,20 @@ export function speakText(text: string, lang: VoiceLang): void {
     window.speechSynthesis.cancel();
   }
 
+  const controller = new AbortController();
+  activeFetchController = controller;
+
   void (async () => {
     try {
       const res = await fetch("/api/voice/speak", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ text: cleaned.slice(0, 2000), lang }),
+        signal: controller.signal,
       });
+      if (activeFetchController === controller) {
+        activeFetchController = null;
+      }
       if (runId !== activeSpeechRun) return;
       if (res.ok && res.headers.get("content-type")?.includes("audio")) {
         const blob = await res.blob();
@@ -172,6 +184,10 @@ export function speakText(text: string, lang: VoiceLang): void {
         return;
       }
     } catch {
+      if (activeFetchController === controller) {
+        activeFetchController = null;
+      }
+      if (runId !== activeSpeechRun) return;
       // Fall back to browser speech synthesis below
     }
 
@@ -219,6 +235,7 @@ export function parseVoiceCommand(transcript: string): VoiceCommandAction {
   const lower = transcript.trim().toLowerCase();
   if (
     lower === "new chat" ||
+    lower === "start new chat" ||
     lower === "નવી વાત" ||
     lower === "नई चैट"
   ) {
@@ -227,14 +244,17 @@ export function parseVoiceCommand(transcript: string): VoiceCommandAction {
   if (
     lower === "switch to business" ||
     lower === "business workspace" ||
-    lower === "બિઝનેસ"
+    lower === "બિઝનેસ" ||
+    lower === "बिजनेस" ||
+    lower === "बिज़नेस"
   ) {
     return { type: "switch_workspace", workspace: "business" };
   }
   if (
     lower === "switch to personal" ||
     lower === "personal workspace" ||
-    lower === "પર્સનલ"
+    lower === "પર્સનલ" ||
+    lower === "पर्सनल"
   ) {
     return { type: "switch_workspace", workspace: "personal" };
   }
@@ -251,6 +271,8 @@ export function startListening(params: {
   onError: (message: string) => void;
   onEnd: () => void;
 }): RecognitionController | null {
+  // Natural barge-in: stop speaking immediately when user starts listening
+  stopSpeaking();
   if (!isSpeechRecognitionSupported()) {
     if (
       typeof navigator === "undefined" ||

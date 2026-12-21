@@ -147,8 +147,8 @@ export default function WorkflowsPage() {
 
       <SurfaceCard className="p-5">
         <form onSubmit={handleCreate} className="space-y-3">
-          <div className="flex items-center gap-2 text-xs font-semibold text-[#0B1C30]">
-            <Plus className="h-4 w-4 text-[#0051DF]" />
+          <div className="flex items-center gap-2 text-xs font-semibold text-[#18181B]">
+            <Plus className="h-4 w-4 text-[#A04E32]" />
             <span>Create Executable Workflow</span>
           </div>
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
@@ -158,12 +158,12 @@ export default function WorkflowsPage() {
               value={name}
               onChange={(e) => setName(e.target.value)}
               placeholder="Workflow name (e.g. Daily Standup Prep)"
-              className="rounded-lg border border-[#CBD5E1] bg-[#F8FAFD] px-3 py-2 text-xs text-[#0B1C30] outline-none focus:border-[#0051DF]"
+              className="rounded-lg border border-[#BDB9B0] bg-[#FAF9F7] px-3 py-2 text-xs text-[#18181B] outline-none focus:border-[#A04E32]"
             />
             <select
               value={stepAction}
               onChange={(e) => setStepAction(e.target.value)}
-              className="rounded-lg border border-[#CBD5E1] bg-[#F8FAFD] px-3 py-2 text-xs text-[#0B1C30] outline-none focus:border-[#0051DF]"
+              className="rounded-lg border border-[#BDB9B0] bg-[#FAF9F7] px-3 py-2 text-xs text-[#18181B] outline-none focus:border-[#A04E32]"
             >
               <option value="create_task">Step: Create Workspace Task</option>
               <option value="generate_briefing">Step: Generate Workspace Briefing</option>
@@ -175,23 +175,23 @@ export default function WorkflowsPage() {
               value={stepDetail}
               onChange={(e) => setStepDetail(e.target.value)}
               placeholder="Step detail / task title..."
-              className="rounded-lg border border-[#CBD5E1] bg-[#F8FAFD] px-3 py-2 text-xs text-[#0B1C30] outline-none focus:border-[#0051DF]"
+              className="rounded-lg border border-[#BDB9B0] bg-[#FAF9F7] px-3 py-2 text-xs text-[#18181B] outline-none focus:border-[#A04E32]"
             />
           </div>
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <label className="inline-flex items-center gap-2 text-xs text-[#475569] cursor-pointer">
+            <label className="inline-flex items-center gap-2 text-xs text-[#4A4945] cursor-pointer">
               <input
                 type="checkbox"
                 checked={requiresApproval}
                 onChange={(e) => setRequiresApproval(e.target.checked)}
-                className="accent-[#0051DF]"
+                className="accent-[#A04E32]"
               />
               <span>Require Action Guardian approval before execution</span>
             </label>
             <button
               type="submit"
               disabled={submitting}
-              className="inline-flex items-center gap-1.5 rounded-lg bg-[#0051DF] hover:bg-[#0044BD] text-white px-4 py-2 text-xs font-medium disabled:opacity-50 transition"
+              className="inline-flex items-center gap-1.5 rounded-lg bg-[#A04E32] hover:bg-[#884028] text-white px-4 py-2 text-xs font-medium disabled:opacity-50 transition"
             >
               <Workflow className="h-3.5 w-3.5" />
               <span>{submitting ? "Creating..." : "Create Workflow"}</span>
@@ -202,11 +202,11 @@ export default function WorkflowsPage() {
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
         <SurfaceCard className="p-5 space-y-3">
-          <h2 className="text-sm font-semibold text-[#0B1C30]">
+          <h2 className="text-sm font-semibold text-[#18181B]">
             Configured Workflows
           </h2>
           {loading ? (
-            <div className="h-24 rounded-lg bg-[#F8FAFD] animate-pulse" />
+            <div className="h-24 rounded-lg bg-[#FAF9F7] animate-pulse" />
           ) : workflows.length === 0 ? (
             <EmptyState
               icon={<Workflow className="h-5 w-5" />}
@@ -218,13 +218,13 @@ export default function WorkflowsPage() {
               {workflows.map((wf) => (
                 <div
                   key={wf.id}
-                  className="rounded-lg border border-[#E2E8F0] bg-[#F8FAFD] p-3.5 flex items-center justify-between gap-3"
+                  className="rounded-lg border border-[#D6D3CD] bg-[#FAF9F7] p-3.5 flex items-center justify-between gap-3"
                 >
                   <div className="min-w-0">
-                    <p className="text-xs font-semibold text-[#0B1C30] truncate">
+                    <p className="text-xs font-semibold text-[#18181B] truncate">
                       {wf.name}
                     </p>
-                    <p className="text-[11px] text-[#64748B] mt-0.5">
+                    <p className="text-[11px] text-[#6B6963] mt-0.5">
                       {wf.workspaceType} · {wf.steps.length} step(s) ·{" "}
                       {wf.requiresApproval === 1
                         ? "Guardian gated"
@@ -234,7 +234,7 @@ export default function WorkflowsPage() {
                   <button
                     type="button"
                     onClick={() => void handleRun(wf.id)}
-                    className="inline-flex items-center gap-1 rounded-lg bg-[#0051DF] hover:bg-[#0044BD] text-white px-3 py-1.5 text-xs font-medium shrink-0 transition"
+                    className="inline-flex items-center gap-1 rounded-lg bg-[#A04E32] hover:bg-[#884028] text-white px-3 py-1.5 text-xs font-medium shrink-0 transition"
                   >
                     <Play className="h-3 w-3" />
                     <span>Run</span>
@@ -247,22 +247,22 @@ export default function WorkflowsPage() {
 
         <SurfaceCard className="p-5 space-y-3">
           <div className="flex items-center gap-2">
-            <ShieldCheck className="h-4 w-4 text-[#C9A24B]" />
-            <h2 className="text-sm font-semibold text-[#0B1C30]">
+            <ShieldCheck className="h-4 w-4 text-[#A04E32]" />
+            <h2 className="text-sm font-semibold text-[#18181B]">
               Recent Execution Runs
             </h2>
           </div>
           {runs.length === 0 ? (
-            <p className="text-xs text-[#64748B]">No workflow runs recorded yet.</p>
+            <p className="text-xs text-[#6B6963]">No workflow runs recorded yet.</p>
           ) : (
             <div className="space-y-3">
               {runs.map((run) => (
                 <div
                   key={run.id}
-                  className="rounded-lg border border-[#E2E8F0] bg-[#F8FAFD] p-3.5 space-y-2"
+                  className="rounded-lg border border-[#D6D3CD] bg-[#FAF9F7] p-3.5 space-y-2"
                 >
                   <div className="flex items-center justify-between gap-2">
-                    <span className="font-sans tabular-nums text-[11px] font-semibold text-[#0B1C30]">
+                    <span className="font-sans tabular-nums text-[11px] font-semibold text-[#18181B]">
                       Run {run.id.slice(0, 8)}
                     </span>
                     <StatusBadge
@@ -289,7 +289,7 @@ export default function WorkflowsPage() {
                       {run.stepResults.map((sr) => (
                         <div
                           key={sr.stepIndex}
-                          className="flex items-center justify-between gap-2 text-[11px] bg-white border border-[#E2E8F0] rounded-md px-2.5 py-1.5"
+                          className="flex items-center justify-between gap-2 text-[11px] bg-white border border-[#D6D3CD] rounded-md px-2.5 py-1.5"
                         >
                           <span className="flex items-center gap-1.5 min-w-0">
                             {sr.status === "completed" ? (
@@ -297,11 +297,11 @@ export default function WorkflowsPage() {
                             ) : (
                               <XCircle className="h-3.5 w-3.5 text-[#B91C1C] shrink-0" />
                             )}
-                            <span className="truncate font-medium text-[#0B1C30]">
+                            <span className="truncate font-medium text-[#18181B]">
                               {sr.name}
                             </span>
                           </span>
-                          <span className="font-sans tabular-nums text-[10px] text-[#64748B] shrink-0">
+                          <span className="font-sans tabular-nums text-[10px] text-[#6B6963] shrink-0">
                             {sr.attempts}x · {sr.durationMs}ms
                           </span>
                         </div>
@@ -309,7 +309,7 @@ export default function WorkflowsPage() {
                     </div>
                   ) : null}
 
-                  <div className="space-y-0.5 text-[11px] text-[#475569]">
+                  <div className="space-y-0.5 text-[11px] text-[#4A4945]">
                     {run.logs.slice(-3).map((line, i) => (
                       <p key={i} className="truncate">
                         • {line}

@@ -1,12 +1,14 @@
 import { generateText } from "ai";
-import { and, cosineDistance, desc, eq, gte, ilike, isNotNull, or, sql } from "drizzle-orm";
+import { and, cosineDistance, desc, eq, gte, ilike, isNotNull, ne, or, sql } from "drizzle-orm";
 import { db } from "@/db";
 import { memories } from "@/db/schema";
 import { recordAuditLog } from "@/lib/audit";
 import { resolveAIModel, type AIProviderName } from "@/lib/ai/provider";
 import { finalizeTokenReservation, reserveDailyTokenBudget } from "@/lib/ai/circuit-breaker";
 import { escapeIlikePattern } from "@/lib/validation";
-import { generateEmbedding } from "./embeddings";
+import { generateEmbedding, generateEmbeddingWithMeta } from "./embeddings";
+import { isDuplicateMemoryContent, normalizeMemoryText } from "./dedup";
+export { isDuplicateMemoryContent, normalizeMemoryText };
 
 export type MemoryCategory =
   | "preference"
@@ -41,8 +43,152 @@ export function shouldAttemptMemoryExtraction(message: string): boolean {
 }
 
 export async function saveMemory(input: SaveMemoryInput) {
-  const textForVector = `${input.title}\n${input.content}`;
-  const embedding = await generateEmbedding(textForVector);
+  const cleanTitle = input.title.trim();
+  const cleanContent = input.content.trim();
+  const normalizedImportance = Math.min(5, Math.max(1, input.importance ?? 3));
+  const textForVector = `${cleanTitle}\n${cleanContent}`;
+  const embeddingMeta = await generateEmbeddingWithMeta(textForVector);
+  const embedding = embeddingMeta?.vector ?? null;
+
+  const activeScope = and(
+    eq(memories.userId, input.userId),
+    eq(memories.workspaceType, input.workspaceType),
+    ne(memories.reviewStatus, "rejected")
+  );
+
+  // 1. Check for duplicate title/content within the same user & workspace
+  const safeTitlePattern = `%${escapeIlikePattern(cleanTitle)}%`;
+  const textCandidates = await db
+    .select({
+      id: memories.id,
+      title: memories.title,
+      content: memories.content,
+      importance: memories.importance,
+      isPinned: memories.isPinned,
+      reviewStatus: memories.reviewStatus,
+    })
+    .from(memories)
+    .where(
+      and(
+        activeScope,
+        or(
+          ilike(memories.title, safeTitlePattern),
+          ilike(memories.content, `%${escapeIlikePattern(cleanContent.slice(0, 80))}%`)
+        )
+      )
+    )
+    .orderBy(desc(memories.updatedAt))
+    .limit(5);
+
+  let duplicateMatch:
+    | {
+        id: string;
+        title: string;
+        content: string;
+        importance: number;
+        isPinned: boolean;
+        reviewStatus: string;
+        reason: "text_match" | "vector_match";
+        similarity?: number;
+      }
+    | undefined;
+
+  const exactMatch = textCandidates.find((row) =>
+    isDuplicateMemoryContent(row, { title: cleanTitle, content: cleanContent })
+  );
+  if (exactMatch) {
+    duplicateMatch = { ...exactMatch, reason: "text_match" };
+  }
+
+  // 2. If no text match, check high cosine similarity (>= 0.92)
+  if (!duplicateMatch && embedding) {
+    const similarity = sql<number>`1 - (${cosineDistance(
+      memories.embedding,
+      embedding
+    )})`;
+    const vectorCandidates = await db
+      .select({
+        id: memories.id,
+        title: memories.title,
+        content: memories.content,
+        importance: memories.importance,
+        isPinned: memories.isPinned,
+        reviewStatus: memories.reviewStatus,
+        similarity,
+      })
+      .from(memories)
+      .where(and(activeScope, isNotNull(memories.embedding)))
+      .orderBy(desc(similarity))
+      .limit(1);
+
+    const best = vectorCandidates[0];
+    if (best && Number(best.similarity ?? 0) >= 0.92) {
+      duplicateMatch = {
+        id: best.id,
+        title: best.title,
+        content: best.content,
+        importance: best.importance,
+        isPinned: best.isPinned,
+        reviewStatus: best.reviewStatus,
+        reason: "vector_match",
+        similarity: Number(best.similarity),
+      };
+    }
+  }
+
+  if (duplicateMatch) {
+    const mergedContent =
+      cleanContent.length >= duplicateMatch.content.length
+        ? cleanContent
+        : duplicateMatch.content;
+    const mergedStatus =
+      duplicateMatch.reviewStatus === "approved" ||
+      input.reviewStatus === "approved"
+        ? "approved"
+        : input.reviewStatus ?? duplicateMatch.reviewStatus;
+
+    const [updated] = await db
+      .update(memories)
+      .set({
+        content: mergedContent,
+        importance: Math.max(duplicateMatch.importance, normalizedImportance),
+        isPinned: duplicateMatch.isPinned || Boolean(input.isPinned),
+        reviewStatus: mergedStatus,
+        ...(embedding ? { embedding } : {}),
+        updatedAt: new Date(),
+      })
+      .where(eq(memories.id, duplicateMatch.id))
+      .returning({
+        id: memories.id,
+        workspaceType: memories.workspaceType,
+        category: memories.category,
+        title: memories.title,
+        content: memories.content,
+        importance: memories.importance,
+        isPinned: memories.isPinned,
+        reviewStatus: memories.reviewStatus,
+        createdAt: memories.createdAt,
+      });
+
+    await recordAuditLog({
+      userId: input.userId,
+      workspaceType: input.workspaceType,
+      action: "MEMORY_DEDUPLICATED",
+      resource: `memory:${updated.id}`,
+      status: "success",
+      metadata: {
+        category: updated.category,
+        title: updated.title,
+        reason: duplicateMatch.reason,
+        embeddingModel: embeddingMeta?.model ?? "none",
+        ...(duplicateMatch.similarity !== undefined
+          ? { similarity: Number(duplicateMatch.similarity.toFixed(4)) }
+          : {}),
+      },
+    });
+
+    return { ...updated, deduplicated: true };
+  }
 
   const [created] = await db
     .insert(memories)
@@ -50,9 +196,9 @@ export async function saveMemory(input: SaveMemoryInput) {
       userId: input.userId,
       workspaceType: input.workspaceType,
       category: input.category,
-      title: input.title.trim(),
-      content: input.content.trim(),
-      importance: Math.min(5, Math.max(1, input.importance ?? 3)),
+      title: cleanTitle,
+      content: cleanContent,
+      importance: normalizedImportance,
       isPinned: Boolean(input.isPinned),
       reviewStatus: input.reviewStatus ?? "approved",
       sourceConversationId: input.sourceConversationId ?? null,
@@ -76,10 +222,14 @@ export async function saveMemory(input: SaveMemoryInput) {
     action: "MEMORY_CREATE",
     resource: `memory:${created.id}`,
     status: "success",
-    metadata: { category: created.category, title: created.title },
+    metadata: {
+      category: created.category,
+      title: created.title,
+      embeddingModel: embeddingMeta?.model ?? "none",
+    },
   });
 
-  return created;
+  return { ...created, deduplicated: false };
 }
 
 export async function searchRelevantMemories(params: {

@@ -1,5 +1,6 @@
 import { createGoogleGenerativeAI } from "@ai-sdk/google";
 import { createOpenAI } from "@ai-sdk/openai";
+import { globalProviderHealth } from "./provider-health";
 
 export type AIProviderName = "cloudflare" | "google" | "groq" | "openai";
 export type ModelTier = "fast" | "reasoning";
@@ -28,6 +29,12 @@ export function getAvailableProviders(): AIProviderName[] {
   if (process.env.GROQ_API_KEY) available.push("groq");
   if (process.env.OPENAI_API_KEY) available.push("openai");
   return available;
+}
+
+export function getHealthyProviders(): AIProviderName[] {
+  const available = getAvailableProviders();
+  const healthy = available.filter((p) => globalProviderHealth.isHealthy(p));
+  return healthy.length > 0 ? healthy : available;
 }
 
 function buildCloudflare(
@@ -120,26 +127,31 @@ export function resolveAIModel(
     | undefined;
   const preferred: AIProviderName = requested ?? envDefault ?? "cloudflare";
 
-  if (preferred === "cloudflare" && hasCloudflare()) {
-    return buildCloudflare(preferred, false, tier);
-  }
-  if (preferred === "google" && process.env.GOOGLE_GENERATIVE_AI_API_KEY) {
-    return buildGoogle(preferred, false, tier);
-  }
-  if (preferred === "groq" && process.env.GROQ_API_KEY) {
-    return buildGroq(preferred, false, tier);
-  }
-  if (preferred === "openai" && process.env.OPENAI_API_KEY) {
-    return buildOpenAI(preferred, false, tier);
+  const builders: Record<AIProviderName, (req: AIProviderName, fb: boolean, t: ModelTier) => ResolvedModel> = {
+    cloudflare: buildCloudflare,
+    google: buildGoogle,
+    groq: buildGroq,
+    openai: buildOpenAI,
+  };
+
+  const available = getAvailableProviders();
+  if (available.includes(preferred) && globalProviderHealth.isHealthy(preferred)) {
+    return builders[preferred](preferred, false, tier);
   }
 
-  // Fallback to first available provider with explicit fallbackUsed = true
-  if (hasCloudflare()) return buildCloudflare(preferred, true, tier);
-  if (process.env.GOOGLE_GENERATIVE_AI_API_KEY) {
-    return buildGoogle(preferred, true, tier);
+  const healthyFallback = available.find(
+    (p) => p !== preferred && globalProviderHealth.isHealthy(p)
+  );
+  if (healthyFallback) {
+    return builders[healthyFallback](preferred, true, tier);
   }
-  if (process.env.GROQ_API_KEY) return buildGroq(preferred, true, tier);
-  if (process.env.OPENAI_API_KEY) return buildOpenAI(preferred, true, tier);
+
+  if (available.includes(preferred)) {
+    return builders[preferred](preferred, false, tier);
+  }
+  if (available.length > 0) {
+    return builders[available[0]](preferred, true, tier);
+  }
 
   throw new Error(
     "No AI provider key configured. Add Cloudflare, Gemini, or Groq keys in .env.local."

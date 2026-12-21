@@ -24,13 +24,13 @@ async function AgentsContent() {
   return (
     <div className="space-y-6">
       <div>
-        <span className="inline-flex items-center gap-1.5 text-xs font-medium text-[#64748B]">
+        <span className="inline-flex items-center gap-1.5 text-xs font-medium text-[#6B6963]">
           <Cpu className="h-3.5 w-3.5" /> Multi-Agent Orchestrator
         </span>
-        <h1 className="font-display text-3xl font-medium tracking-tight text-[#0B1C30] mt-0.5">
+        <h1 className="font-display text-3xl font-medium tracking-tight text-[#18181B] mt-0.5">
           Samira Agent Mesh
         </h1>
-        <p className="text-sm text-[#64748B] mt-1">
+        <p className="text-sm text-[#6B6963] mt-1">
           8 specialized agents with least-privilege permissions and workspace
           isolation.
         </p>
@@ -40,24 +40,24 @@ async function AgentsContent() {
         {agents.map((agent) => (
           <div
             key={agent.id}
-            className="bg-white rounded-2xl p-4 border border-[#E4E0EE] shadow-[0_1px_2px_rgba(0,0,0,0.03)]"
+            className="bg-white rounded-2xl p-4 border border-[#D6D3CD] shadow-[0_1px_2px_rgba(0,0,0,0.03)]"
           >
             <div className="flex items-center justify-between gap-2">
-              <h2 className="text-sm font-semibold text-[#0B1C30]">
+              <h2 className="text-sm font-semibold text-[#18181B]">
                 {agent.name}
               </h2>
               <div className="flex gap-1">
                 {agent.allowedWorkspaces.map((ws) => (
                   <span
                     key={ws}
-                    className="rounded-full bg-[#F4F2F9] px-2 py-0.5 text-[10px] font-medium uppercase text-[#4A5568]"
+                    className="rounded-full bg-[#F3F2EF] px-2 py-0.5 text-[10px] font-medium uppercase text-[#4A4945]"
                   >
                     {ws}
                   </span>
                 ))}
               </div>
             </div>
-            <p className="text-xs text-[#64748B] mt-1.5 leading-relaxed">
+            <p className="text-xs text-[#6B6963] mt-1.5 leading-relaxed">
               {agent.responsibility}
             </p>
             <div className="flex flex-wrap gap-1.5 mt-3">
@@ -74,14 +74,14 @@ async function AgentsContent() {
         ))}
       </section>
 
-      <section className="bg-white rounded-2xl p-5 border border-[#E4E0EE] shadow-[0_1px_2px_rgba(0,0,0,0.03)]">
+      <section className="bg-white rounded-2xl p-5 border border-[#D6D3CD] shadow-[0_1px_2px_rgba(0,0,0,0.03)]">
         <div className="flex items-center gap-2 mb-3">
           <ShieldCheck className="h-4 w-4 text-emerald-600" />
           <h2 className="text-sm font-semibold">Recent Agent Executions</h2>
         </div>
 
         {executions.length === 0 ? (
-          <p className="text-xs text-[#64748B]">
+          <p className="text-xs text-[#6B6963]">
             No agent executions yet. Send a message in Samira Chat to trigger
             the orchestrator.
           </p>
@@ -93,7 +93,7 @@ async function AgentsContent() {
                 className="py-2.5 flex items-center justify-between gap-3 text-xs"
               >
                 <div className="min-w-0">
-                  <p className="font-medium text-[#0B1C30] truncate">
+                  <p className="font-medium text-[#18181B] truncate">
                     {ex.agentName}
                   </p>
                   <p className="text-[11px] font-sans tabular-nums text-neutral-400 truncate">
@@ -121,7 +121,7 @@ export default function AgentsPage() {
   return (
     <Suspense
       fallback={
-        <div className="rounded-2xl bg-white p-6 text-sm text-[#64748B] border border-[#E4E0EE]">
+        <div className="rounded-2xl bg-white p-6 text-sm text-[#6B6963] border border-[#D6D3CD]">
           Loading agent mesh...
         </div>
       }
