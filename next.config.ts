@@ -5,8 +5,6 @@ const nextConfig: NextConfig = {
     dangerouslyAllowSVG: true,
     contentDispositionType: "attachment",
   },
-  cacheComponents: true,
-  partialPrefetching: true,
   serverExternalPackages: ["ai", "@ai-sdk/google", "@ai-sdk/openai", "zod"],
   turbopack: {
     rules: {
