@@ -118,18 +118,18 @@ export function GitHubPulseCard() {
   return (
     <section
       aria-label="GitHub Repo Pulse"
-      className="bg-white border border-[#E4E0EE] rounded-[24px] p-5 shadow-[0_6px_24px_-8px_rgba(11,28,48,0.06)] space-y-4"
+      className="bg-white border border-[#D6D3CD] rounded-[24px] p-5 shadow-[0_6px_24px_-8px_rgba(11,28,48,0.06)] space-y-4"
     >
       <header className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
         <div className="flex items-center gap-2.5">
-          <span className="inline-flex items-center justify-center w-8 h-8 rounded-full bg-[#EAE6F5] text-[#3B2878]">
+          <span className="inline-flex items-center justify-center w-8 h-8 rounded-full bg-[#F5ECE8] text-[#884028]">
             <GitBranch className="w-4 h-4" />
           </span>
           <div>
-            <h2 className="font-display text-[19px] font-medium text-[#0B1C30]">
+            <h2 className="font-display text-[19px] font-medium text-[#18181B]">
               GitHub Repository Pulse
             </h2>
-            <p className="text-xs text-[#64748B]">
+            <p className="text-xs text-[#6B6963]">
               Live branch, commits, and Guardian-approved issues
             </p>
           </div>
@@ -153,7 +153,7 @@ export function GitHubPulseCard() {
                   void loadRepo(next);
                 }
               }}
-              className="rounded-full border border-[#E4E0EE] bg-[#F4F2F9]/80 px-3.5 py-1.5 text-xs text-[#0B1C30] outline-none focus:border-[#0051DF] max-w-[210px]"
+              className="rounded-full border border-[#D6D3CD] bg-[#F3F2EF]/80 px-3.5 py-1.5 text-xs text-[#18181B] outline-none focus:border-[#A04E32] max-w-[210px]"
             >
               <option value="" disabled>
                 All Repositories ({reposList.length})
@@ -171,12 +171,12 @@ export function GitHubPulseCard() {
             value={repoName}
             onChange={(e) => setRepoName(e.target.value)}
             placeholder="owner/repo"
-            className="rounded-full border border-[#E4E0EE] bg-[#F4F2F9]/60 px-3.5 py-1.5 text-xs text-[#0B1C30] outline-none focus:border-[#0051DF] focus:bg-white w-44 sm:w-52"
+            className="rounded-full border border-[#D6D3CD] bg-[#F3F2EF]/60 px-3.5 py-1.5 text-xs text-[#18181B] outline-none focus:border-[#A04E32] focus:bg-white w-44 sm:w-52"
           />
           <button
             type="submit"
             disabled={loading}
-            className="inline-flex items-center gap-1.5 rounded-full bg-[#0B1C30] hover:bg-[#0051DF] text-white px-3.5 py-1.5 text-xs font-medium disabled:opacity-50 transition-colors"
+            className="inline-flex items-center gap-1.5 rounded-full bg-[#18181B] hover:bg-[#A04E32] text-white px-3.5 py-1.5 text-xs font-medium disabled:opacity-50 transition-colors"
           >
             <RefreshCw className={`w-3 h-3 ${loading ? "animate-spin" : ""}`} />
             <span>Sync</span>
@@ -184,7 +184,7 @@ export function GitHubPulseCard() {
           <button
             type="button"
             onClick={() => setIssueOpen((v) => !v)}
-            className="inline-flex items-center gap-1 rounded-full bg-[#EAE6F5] hover:opacity-90 text-[#3B2878] px-3 py-1.5 text-xs font-medium transition-opacity"
+            className="inline-flex items-center gap-1 rounded-full bg-[#F5ECE8] hover:opacity-90 text-[#884028] px-3 py-1.5 text-xs font-medium transition-opacity"
           >
             <Plus className="w-3.5 h-3.5" />
             <span>Issue</span>
@@ -193,7 +193,7 @@ export function GitHubPulseCard() {
       </header>
 
       {queuedMsg && (
-        <div className="rounded-2xl bg-[#FAF5E8] border border-[#C9A24B]/35 px-4 py-2.5 text-xs text-[#795902] flex items-center justify-between gap-2">
+        <div className="rounded-2xl bg-[#F8F2E4] border border-[#A04E32]/35 px-4 py-2.5 text-xs text-[#7A5610] flex items-center justify-between gap-2">
           <span>{queuedMsg}</span>
           <Link href="/dashboard/notifications" className="font-semibold underline">
             Review in Guardian
@@ -204,7 +204,7 @@ export function GitHubPulseCard() {
       {issueOpen && (
         <form
           onSubmit={handleProposeIssue}
-          className="rounded-2xl bg-[#F4F2F9]/80 border border-[#E4E0EE] p-4 space-y-2.5"
+          className="rounded-2xl bg-[#F3F2EF]/80 border border-[#D6D3CD] p-4 space-y-2.5"
         >
           <input
             type="text"
@@ -212,27 +212,27 @@ export function GitHubPulseCard() {
             value={issueTitle}
             onChange={(e) => setIssueTitle(e.target.value)}
             placeholder={`Issue title for ${repoName}`}
-            className="w-full rounded-xl border border-[#E4E0EE] bg-white px-3 py-2 text-xs text-[#0B1C30] outline-none focus:border-[#0051DF]"
+            className="w-full rounded-xl border border-[#D6D3CD] bg-white px-3 py-2 text-xs text-[#18181B] outline-none focus:border-[#A04E32]"
           />
           <textarea
             rows={2}
             value={issueBody}
             onChange={(e) => setIssueBody(e.target.value)}
             placeholder="Optional description..."
-            className="w-full rounded-xl border border-[#E4E0EE] bg-white px-3 py-2 text-xs text-[#0B1C30] outline-none focus:border-[#0051DF]"
+            className="w-full rounded-xl border border-[#D6D3CD] bg-white px-3 py-2 text-xs text-[#18181B] outline-none focus:border-[#A04E32]"
           />
           <div className="flex justify-end gap-2">
             <button
               type="button"
               onClick={() => setIssueOpen(false)}
-              className="rounded-full px-3 py-1.5 text-xs text-[#64748B]"
+              className="rounded-full px-3 py-1.5 text-xs text-[#6B6963]"
             >
               Cancel
             </button>
             <button
               type="submit"
               disabled={queuing}
-              className="rounded-full bg-[#0051DF] text-white px-4 py-1.5 text-xs font-medium disabled:opacity-50"
+              className="rounded-full bg-[#A04E32] text-white px-4 py-1.5 text-xs font-medium disabled:opacity-50"
             >
               {queuing ? "Queuing..." : "Queue via Guardian"}
             </button>
@@ -241,7 +241,7 @@ export function GitHubPulseCard() {
       )}
 
       {error && (
-        <div className="rounded-2xl bg-[#FAF5E8] border border-[#C9A24B]/35 px-4 py-2.5 text-xs text-[#795902]">
+        <div className="rounded-2xl bg-[#F8F2E4] border border-[#A04E32]/35 px-4 py-2.5 text-xs text-[#7A5610]">
           {error}
         </div>
       )}
@@ -249,13 +249,13 @@ export function GitHubPulseCard() {
       {data && (
         <div className="space-y-3">
           <div className="flex flex-wrap items-center gap-2 text-xs">
-            <span className="rounded-full bg-[#EAE6F5] text-[#3B2878] px-3 py-1 font-medium">
+            <span className="rounded-full bg-[#F5ECE8] text-[#884028] px-3 py-1 font-medium">
               {data.repo.fullName}
             </span>
-            <span className="rounded-full bg-[#F4F2F9] border border-[#E4E0EE] text-[#4A5568] px-3 py-1">
+            <span className="rounded-full bg-[#F3F2EF] border border-[#D6D3CD] text-[#4A4945] px-3 py-1">
               Branch: {data.repo.defaultBranch}
             </span>
-            <span className="rounded-full bg-[#F4F2F9] border border-[#E4E0EE] text-[#4A5568] px-3 py-1 tabular-nums">
+            <span className="rounded-full bg-[#F3F2EF] border border-[#D6D3CD] text-[#4A4945] px-3 py-1 tabular-nums">
               Open Issues: {data.repo.openIssues}
             </span>
           </div>
@@ -265,13 +265,13 @@ export function GitHubPulseCard() {
               {data.recentCommits.map((c) => (
                 <li
                   key={c.sha}
-                  className="flex items-center gap-2.5 rounded-xl bg-[#F4F2F9]/60 border border-[#E4E0EE] px-3 py-2 text-xs"
+                  className="flex items-center gap-2.5 rounded-xl bg-[#F3F2EF]/60 border border-[#D6D3CD] px-3 py-2 text-xs"
                 >
-                  <GitCommit className="w-3.5 h-3.5 text-[#3B2878] shrink-0" />
-                  <span className="font-sans tabular-nums font-semibold text-[#3B2878] shrink-0">
+                  <GitCommit className="w-3.5 h-3.5 text-[#884028] shrink-0" />
+                  <span className="font-sans tabular-nums font-semibold text-[#884028] shrink-0">
                     {c.sha}
                   </span>
-                  <span className="text-[#0B1C30] truncate">{c.message}</span>
+                  <span className="text-[#18181B] truncate">{c.message}</span>
                 </li>
               ))}
             </ul>

@@ -142,8 +142,8 @@ export default function KnowledgeCenterPage() {
         description="Store and semantically search workspace technical notes, specs, and uploaded Markdown/text documents."
         actions={
           <div className="flex items-center gap-2">
-            <label className="inline-flex items-center gap-1.5 rounded-lg border border-[#E2E8F0] bg-white hover:border-[#0051DF]/50 px-3 py-2 text-xs font-medium text-[#0B1C30] cursor-pointer transition">
-              <Upload className="h-3.5 w-3.5 text-[#0051DF]" />
+            <label className="inline-flex items-center gap-1.5 rounded-lg border border-[#D6D3CD] bg-white hover:border-[#A04E32]/50 px-3 py-2 text-xs font-medium text-[#18181B] cursor-pointer transition">
+              <Upload className="h-3.5 w-3.5 text-[#A04E32]" />
               <span>Upload .md/.txt</span>
               <input
                 type="file"
@@ -155,7 +155,7 @@ export default function KnowledgeCenterPage() {
             <button
               type="button"
               onClick={() => setShowCreate((prev) => !prev)}
-              className="inline-flex items-center gap-1.5 rounded-lg bg-[#0051DF] hover:bg-[#0044BD] text-white px-3.5 py-2 text-xs font-medium transition"
+              className="inline-flex items-center gap-1.5 rounded-lg bg-[#A04E32] hover:bg-[#884028] text-white px-3.5 py-2 text-xs font-medium transition"
             >
               <Plus className="h-3.5 w-3.5" />
               <span>New Note</span>
@@ -175,7 +175,7 @@ export default function KnowledgeCenterPage() {
                 onChange={(e) =>
                   setNewWorkspace(e.target.value as "personal" | "business")
                 }
-                className="rounded-lg border border-[#CBD5E1] bg-[#F8FAFD] px-3 py-2 text-xs text-[#0B1C30]"
+                className="rounded-lg border border-[#BDB9B0] bg-[#FAF9F7] px-3 py-2 text-xs text-[#18181B]"
               >
                 <option value="business">Business (Alphabet Infosystems)</option>
                 <option value="personal">Personal Workspace</option>
@@ -183,7 +183,7 @@ export default function KnowledgeCenterPage() {
               <select
                 value={newCategory}
                 onChange={(e) => setNewCategory(e.target.value)}
-                className="rounded-lg border border-[#CBD5E1] bg-[#F8FAFD] px-3 py-2 text-xs text-[#0B1C30]"
+                className="rounded-lg border border-[#BDB9B0] bg-[#FAF9F7] px-3 py-2 text-xs text-[#18181B]"
               >
                 <option value="technical">Technical</option>
                 <option value="business">Business</option>
@@ -197,7 +197,7 @@ export default function KnowledgeCenterPage() {
               value={newTitle}
               onChange={(e) => setNewTitle(e.target.value)}
               placeholder="Document title..."
-              className="w-full rounded-lg border border-[#CBD5E1] bg-[#F8FAFD] px-3 py-2 text-sm text-[#0B1C30]"
+              className="w-full rounded-lg border border-[#BDB9B0] bg-[#FAF9F7] px-3 py-2 text-sm text-[#18181B]"
             />
             <textarea
               required
@@ -205,20 +205,20 @@ export default function KnowledgeCenterPage() {
               value={newContent}
               onChange={(e) => setNewContent(e.target.value)}
               placeholder="Paste or write technical documentation, architecture notes, or specs..."
-              className="w-full rounded-lg border border-[#CBD5E1] bg-[#F8FAFD] px-3 py-2 text-xs text-[#0B1C30] font-sans tabular-nums"
+              className="w-full rounded-lg border border-[#BDB9B0] bg-[#FAF9F7] px-3 py-2 text-xs text-[#18181B] font-sans tabular-nums"
             />
             <div className="flex justify-end gap-2">
               <button
                 type="button"
                 onClick={() => setShowCreate(false)}
-                className="rounded-lg border border-[#E2E8F0] px-3 py-1.5 text-xs text-[#475569]"
+                className="rounded-lg border border-[#D6D3CD] px-3 py-1.5 text-xs text-[#4A4945]"
               >
                 Cancel
               </button>
               <button
                 type="submit"
                 disabled={saving}
-                className="rounded-lg bg-[#0051DF] hover:bg-[#0044BD] text-white px-4 py-1.5 text-xs font-medium disabled:opacity-50"
+                className="rounded-lg bg-[#A04E32] hover:bg-[#884028] text-white px-4 py-1.5 text-xs font-medium disabled:opacity-50"
               >
                 {saving ? "Indexing..." : "Save & Embed"}
               </button>
@@ -228,7 +228,7 @@ export default function KnowledgeCenterPage() {
       ) : null}
 
       <div className="flex flex-col sm:flex-row gap-3 justify-between">
-        <div className="inline-flex rounded-lg border border-[#E2E8F0] bg-white p-1 self-start">
+        <div className="inline-flex rounded-lg border border-[#D6D3CD] bg-white p-1 self-start">
           {(["all", "business", "personal"] as const).map((ws) => (
             <button
               key={ws}
@@ -236,8 +236,8 @@ export default function KnowledgeCenterPage() {
               onClick={() => setWorkspace(ws)}
               className={`rounded-md px-3 py-1 text-xs font-medium capitalize transition ${
                 workspace === ws
-                  ? "bg-[#0B1C30] text-white"
-                  : "text-[#475569] hover:text-[#0B1C30]"
+                  ? "bg-[#18181B] text-white"
+                  : "text-[#4A4945] hover:text-[#18181B]"
               }`}
             >
               {ws}
@@ -245,14 +245,14 @@ export default function KnowledgeCenterPage() {
           ))}
         </div>
 
-        <div className="flex items-center gap-2 rounded-lg border border-[#E2E8F0] bg-white px-3 py-1.5 sm:w-72">
-          <Search className="h-3.5 w-3.5 text-[#0051DF]" />
+        <div className="flex items-center gap-2 rounded-lg border border-[#D6D3CD] bg-white px-3 py-1.5 sm:w-72">
+          <Search className="h-3.5 w-3.5 text-[#A04E32]" />
           <input
             type="text"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Semantic or keyword search..."
-            className="flex-1 bg-transparent text-xs text-[#0B1C30] outline-none"
+            className="flex-1 bg-transparent text-xs text-[#18181B] outline-none"
           />
         </div>
       </div>
@@ -272,8 +272,8 @@ export default function KnowledgeCenterPage() {
             onClick={() => setCategoryFilter(cat.key)}
             className={`rounded-full px-3 py-1 text-xs font-medium border transition-colors ${
               categoryFilter === cat.key
-                ? "bg-[#EAE6F5] border-[#3B2878]/25 text-[#3B2878]"
-                : "bg-white border-[#E4E0EE] text-[#64748B] hover:text-[#0B1C30]"
+                ? "bg-[#F5ECE8] border-[#884028]/25 text-[#884028]"
+                : "bg-white border-[#D6D3CD] text-[#6B6963] hover:text-[#18181B]"
             }`}
           >
             {cat.label}
@@ -283,7 +283,7 @@ export default function KnowledgeCenterPage() {
 
       {loading ? (
         <SurfaceCard className="p-6">
-          <div className="h-24 rounded-lg bg-[#F8FAFD] animate-pulse" />
+          <div className="h-24 rounded-lg bg-[#FAF9F7] animate-pulse" />
         </SurfaceCard>
       ) : docs.length === 0 ? (
         <EmptyState
@@ -312,8 +312,8 @@ export default function KnowledgeCenterPage() {
                   <Trash2 className="h-3.5 w-3.5" />
                 </button>
               </div>
-              <h3 className="text-sm font-semibold text-[#0B1C30]">{doc.title}</h3>
-              <p className="text-xs text-[#475569] line-clamp-4 leading-relaxed whitespace-pre-wrap">
+              <h3 className="text-sm font-semibold text-[#18181B]">{doc.title}</h3>
+              <p className="text-xs text-[#4A4945] line-clamp-4 leading-relaxed whitespace-pre-wrap">
                 {doc.content}
               </p>
             </SurfaceCard>

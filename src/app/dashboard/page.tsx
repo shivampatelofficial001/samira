@@ -114,28 +114,28 @@ async function OverviewContent() {
   return (
     <div className="space-y-6">
       {/* Personalized Greeting & SAMIRA Status */}
-      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 pb-3 border-b border-[#E2E8F0]">
+      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 pb-3 border-b border-[#D6D3CD]">
         <div>
-          <h1 className="font-display text-2xl sm:text-3xl font-semibold tracking-tight text-[#0B1C30]">
+          <h1 className="font-display text-2xl sm:text-3xl font-semibold tracking-tight text-[#18181B]">
             {greeting}, {userName}
           </h1>
-          <p className="text-sm text-[#475569] mt-1">
+          <p className="text-sm text-[#4A4945] mt-1">
             Personal &amp; Alphabet Infosystems command center
           </p>
         </div>
         <div className="flex items-center gap-2">
           <Link
             href="/dashboard/personal"
-            className="inline-flex items-center gap-1.5 rounded-lg border border-[#E2E8F0] bg-white hover:border-[#0051DF]/40 px-3 py-2 text-xs font-medium text-[#0B1C30] transition"
+            className="inline-flex items-center gap-1.5 rounded-lg border border-[#D6D3CD] bg-white hover:border-[#A04E32]/40 px-3 py-2 text-xs font-medium text-[#18181B] transition"
           >
-            <User className="h-3.5 w-3.5 text-[#0051DF]" />
+            <User className="h-3.5 w-3.5 text-[#A04E32]" />
             <span>Personal</span>
           </Link>
           <Link
             href="/dashboard/business"
-            className="inline-flex items-center gap-1.5 rounded-lg bg-[#0B1C30] hover:bg-[#132C4A] px-3 py-2 text-xs font-medium text-white transition"
+            className="inline-flex items-center gap-1.5 rounded-lg bg-[#18181B] hover:bg-[#132C4A] px-3 py-2 text-xs font-medium text-white transition"
           >
-            <Briefcase className="h-3.5 w-3.5 text-[#C9A24B]" />
+            <Briefcase className="h-3.5 w-3.5 text-[#A04E32]" />
             <span>Business</span>
           </Link>
         </div>
@@ -145,15 +145,15 @@ async function OverviewContent() {
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
         <SurfaceCard className="p-4">
           <div className="flex items-center justify-between">
-            <span className="text-xs font-medium text-[#64748B]">Open Tasks</span>
-            <CheckSquare className="h-4 w-4 text-[#0051DF]" />
+            <span className="text-xs font-medium text-[#6B6963]">Open Tasks</span>
+            <CheckSquare className="h-4 w-4 text-[#A04E32]" />
           </div>
-          <p className="text-2xl font-semibold text-[#0B1C30] mt-2 font-sans tabular-nums">
+          <p className="text-2xl font-semibold text-[#18181B] mt-2 font-sans tabular-nums">
             {String(briefing.summary.openTasksCount).padStart(2, "0")}
           </p>
           <Link
             href="/dashboard/personal"
-            className="inline-flex items-center gap-1 text-[11px] font-medium text-[#0051DF] mt-2 hover:underline"
+            className="inline-flex items-center gap-1 text-[11px] font-medium text-[#A04E32] mt-2 hover:underline"
           >
             <span>Manage tasks</span>
             <ArrowRight className="h-3 w-3" />
@@ -162,15 +162,15 @@ async function OverviewContent() {
 
         <SurfaceCard tint="lavender" className="p-4">
           <div className="flex items-center justify-between">
-            <span className="text-xs font-medium text-[#5B21B6]">Memory Center</span>
-            <Brain className="h-4 w-4 text-[#5B21B6]" />
+            <span className="text-xs font-medium text-[#884028]">Memory Center</span>
+            <Brain className="h-4 w-4 text-[#884028]" />
           </div>
-          <p className="text-2xl font-semibold text-[#0B1C30] mt-2 font-sans tabular-nums">
+          <p className="text-2xl font-semibold text-[#18181B] mt-2 font-sans tabular-nums">
             {String(memoryCount).padStart(2, "0")}
           </p>
           <Link
             href="/dashboard/memory"
-            className="inline-flex items-center gap-1 text-[11px] font-medium text-[#5B21B6] mt-2 hover:underline"
+            className="inline-flex items-center gap-1 text-[11px] font-medium text-[#884028] mt-2 hover:underline"
           >
             <span>Review &amp; pin</span>
             <ArrowRight className="h-3 w-3" />
@@ -179,15 +179,15 @@ async function OverviewContent() {
 
         <SurfaceCard className="p-4">
           <div className="flex items-center justify-between">
-            <span className="text-xs font-medium text-[#64748B]">Action Guardian</span>
-            <ShieldCheck className="h-4 w-4 text-[#C9A24B]" />
+            <span className="text-xs font-medium text-[#6B6963]">Action Guardian</span>
+            <ShieldCheck className="h-4 w-4 text-[#A04E32]" />
           </div>
-          <p className="text-2xl font-semibold text-[#0B1C30] mt-2 font-sans tabular-nums">
+          <p className="text-2xl font-semibold text-[#18181B] mt-2 font-sans tabular-nums">
             {String(briefing.summary.pendingApprovalsCount).padStart(2, "0")}
           </p>
           <Link
             href="/dashboard/notifications"
-            className="inline-flex items-center gap-1 text-[11px] font-medium text-[#0051DF] mt-2 hover:underline"
+            className="inline-flex items-center gap-1 text-[11px] font-medium text-[#A04E32] mt-2 hover:underline"
           >
             <span>{briefing.summary.pendingApprovalsCount > 0 ? "Review queue" : "All clear"}</span>
             <ArrowRight className="h-3 w-3" />
@@ -196,13 +196,13 @@ async function OverviewContent() {
 
         <SurfaceCard className="p-4">
           <div className="flex items-center justify-between">
-            <span className="text-xs font-medium text-[#64748B]">Daily AI Quota</span>
-            <Activity className="h-4 w-4 text-[#0051DF]" />
+            <span className="text-xs font-medium text-[#6B6963]">Daily AI Quota</span>
+            <Activity className="h-4 w-4 text-[#A04E32]" />
           </div>
-          <p className="text-2xl font-semibold text-[#0B1C30] mt-2 font-sans tabular-nums">
+          <p className="text-2xl font-semibold text-[#18181B] mt-2 font-sans tabular-nums">
             {quotaPercent}%
           </p>
-          <p className="text-[11px] text-[#64748B] mt-2 font-sans tabular-nums truncate">
+          <p className="text-[11px] text-[#6B6963] mt-2 font-sans tabular-nums truncate">
             {budget.usedToday.toLocaleString()} / {budget.limit.toLocaleString()}
           </p>
         </SurfaceCard>
@@ -216,74 +216,39 @@ async function OverviewContent() {
         recommendations={briefing.recommendations}
       />
 
-      {/* Daily Intelligence Briefing + Quick Actions */}
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
-        <SurfaceCard className="lg:col-span-2 p-5 space-y-3">
-          <div className="flex items-center justify-between gap-2">
-            <div className="flex items-center gap-2">
-              <Sparkles className="h-4 w-4 text-[#C9A24B]" />
-              <h2 className="text-sm font-semibold text-[#0B1C30]">
-                Daily Intelligence Briefing
-              </h2>
-            </div>
-            <StatusBadge variant="blue">Live</StatusBadge>
-          </div>
-          <p className="text-xs text-[#475569] leading-relaxed">
-            {briefing.summary.highPriorityCount} high-priority task(s),{" "}
-            {briefing.summary.activeProjectsCount} active project(s), and{" "}
-            {briefing.summary.pendingApprovalsCount} pending approval(s).
-          </p>
-          {briefing.recommendations.length > 0 ? (
-            <ul className="space-y-2 pt-1">
-              {briefing.recommendations.slice(0, 3).map((rec) => (
-                <li
-                  key={rec.id}
-                  className="text-xs text-[#0B1C30] flex items-start gap-2"
-                >
-                  <span className="mt-1.5 h-1.5 w-1.5 rounded-full bg-[#0051DF] shrink-0" />
-                  <div>
-                    <Link href={rec.href} className="font-medium hover:text-[#0051DF]">
-                      {rec.title}
-                    </Link>
-                    <p className="text-[11px] text-[#64748B]">{rec.why}</p>
-                  </div>
-                </li>
-              ))}
-            </ul>
-          ) : null}
-        </SurfaceCard>
-
+      {/* Quick Actions */}
+      <div className="grid grid-cols-1 gap-4">
         <SurfaceCard className="p-5 space-y-3">
-          <h2 className="text-sm font-semibold text-[#0B1C30]">
+          <h2 className="text-sm font-semibold text-[#18181B]">
             Quick Actions
           </h2>
           <div className="grid grid-cols-2 gap-2">
             <Link
               href="/dashboard/workflows"
-              className="rounded-lg border border-[#E2E8F0] bg-[#F8FAFD] hover:border-[#0051DF]/40 p-2.5 text-xs font-medium text-[#0B1C30] flex items-center gap-2 transition"
+              className="rounded-lg border border-[#D6D3CD] bg-[#FAF9F7] hover:border-[#A04E32]/40 p-2.5 text-xs font-medium text-[#18181B] flex items-center gap-2 transition"
             >
-              <Workflow className="h-3.5 w-3.5 text-[#0051DF]" />
+              <Workflow className="h-3.5 w-3.5 text-[#A04E32]" />
               <span>Workflows</span>
             </Link>
             <Link
               href="/dashboard/knowledge"
-              className="rounded-lg border border-[#E2E8F0] bg-[#F8FAFD] hover:border-[#0051DF]/40 p-2.5 text-xs font-medium text-[#0B1C30] flex items-center gap-2 transition"
+              className="rounded-lg border border-[#D6D3CD] bg-[#FAF9F7] hover:border-[#A04E32]/40 p-2.5 text-xs font-medium text-[#18181B] flex items-center gap-2 transition"
             >
-              <Brain className="h-3.5 w-3.5 text-[#5B21B6]" />
+              <Brain className="h-3.5 w-3.5 text-[#884028]" />
               <span>Knowledge</span>
             </Link>
             <Link
               href="/dashboard/diagnostics"
-              className="rounded-lg border border-[#E2E8F0] bg-[#F8FAFD] hover:border-[#0051DF]/40 p-2.5 text-xs font-medium text-[#0B1C30] flex items-center gap-2 transition"
+              className="rounded-lg border border-[#D6D3CD] bg-[#FAF9F7] hover:border-[#A04E32]/40 p-2.5 text-xs font-medium text-[#18181B] flex items-center gap-2 transition"
             >
               <Activity className="h-3.5 w-3.5 text-[#047857]" />
               <span>Diagnostics</span>
             </Link>
             <Link
               href="/dashboard/export"
-              className="rounded-lg border border-[#E2E8F0] bg-[#F8FAFD] hover:border-[#0051DF]/40 p-2.5 text-xs font-medium text-[#0B1C30] flex items-center gap-2 transition"
+              className="rounded-lg border border-[#D6D3CD] bg-[#FAF9F7] hover:border-[#A04E32]/40 p-2.5 text-xs font-medium text-[#18181B] flex items-center gap-2 transition"
             >
-              <History className="h-3.5 w-3.5 text-[#C9A24B]" />
+              <History className="h-3.5 w-3.5 text-[#A04E32]" />
               <span>Export Data</span>
             </Link>
           </div>
@@ -294,18 +259,18 @@ async function OverviewContent() {
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
         <SurfaceCard className="p-5 space-y-3">
           <div className="flex items-center justify-between">
-            <h2 className="text-sm font-semibold text-[#0B1C30]">
+            <h2 className="text-sm font-semibold text-[#18181B]">
               Pending Approvals
             </h2>
             <Link
               href="/dashboard/notifications"
-              className="text-[11px] font-medium text-[#0051DF] hover:underline"
+              className="text-[11px] font-medium text-[#A04E32] hover:underline"
             >
               Open queue
             </Link>
           </div>
           {pendingApprovalsList.length === 0 ? (
-            <p className="text-xs text-[#64748B]">
+            <p className="text-xs text-[#6B6963]">
               No pending Action Guardian items.
             </p>
           ) : (
@@ -313,13 +278,13 @@ async function OverviewContent() {
               {pendingApprovalsList.map((a) => (
                 <div
                   key={a.id}
-                  className="rounded-lg border border-[#E2E8F0] bg-[#F8FAFD] p-2.5 flex items-center justify-between gap-2"
+                  className="rounded-lg border border-[#D6D3CD] bg-[#FAF9F7] p-2.5 flex items-center justify-between gap-2"
                 >
                   <div className="min-w-0">
-                    <p className="text-xs font-medium text-[#0B1C30] truncate">
+                    <p className="text-xs font-medium text-[#18181B] truncate">
                       {a.title}
                     </p>
-                    <p className="text-[11px] text-[#64748B]">
+                    <p className="text-[11px] text-[#6B6963]">
                       {a.workspaceType} · {a.actionType}
                     </p>
                   </div>
@@ -340,18 +305,18 @@ async function OverviewContent() {
 
         <SurfaceCard className="p-5 space-y-3">
           <div className="flex items-center justify-between">
-            <h2 className="text-sm font-semibold text-[#0B1C30]">
+            <h2 className="text-sm font-semibold text-[#18181B]">
               Open Tasks
             </h2>
             <Link
               href="/dashboard/personal"
-              className="text-[11px] font-medium text-[#0051DF] hover:underline"
+              className="text-[11px] font-medium text-[#A04E32] hover:underline"
             >
               View all
             </Link>
           </div>
           {openTasksList.length === 0 ? (
-            <p className="text-xs text-[#64748B]">
+            <p className="text-xs text-[#6B6963]">
               All tasks are completed.
             </p>
           ) : (
@@ -359,13 +324,13 @@ async function OverviewContent() {
               {openTasksList.map((t) => (
                 <div
                   key={t.id}
-                  className="rounded-lg border border-[#E2E8F0] bg-[#F8FAFD] p-2.5 flex items-center justify-between gap-2"
+                  className="rounded-lg border border-[#D6D3CD] bg-[#FAF9F7] p-2.5 flex items-center justify-between gap-2"
                 >
                   <div className="min-w-0">
-                    <p className="text-xs font-medium text-[#0B1C30] truncate">
+                    <p className="text-xs font-medium text-[#18181B] truncate">
                       {t.title}
                     </p>
-                    <p className="text-[11px] text-[#64748B]">
+                    <p className="text-[11px] text-[#6B6963]">
                       {t.workspaceType}
                       {t.dueAt
                         ? ` · Due ${new Date(t.dueAt).toLocaleDateString("en-IN")}`
@@ -385,30 +350,30 @@ async function OverviewContent() {
 
         <SurfaceCard className="p-5 space-y-3">
           <div className="flex items-center justify-between">
-            <h2 className="text-sm font-semibold text-[#0B1C30]">
+            <h2 className="text-sm font-semibold text-[#18181B]">
               Recent Activity
             </h2>
             <Link
               href="/dashboard/activity"
-              className="text-[11px] font-medium text-[#0051DF] hover:underline"
+              className="text-[11px] font-medium text-[#A04E32] hover:underline"
             >
               Activity log
             </Link>
           </div>
           {recentActivityList.length === 0 ? (
-            <p className="text-xs text-[#64748B]">No recent activity logged.</p>
+            <p className="text-xs text-[#6B6963]">No recent activity logged.</p>
           ) : (
             <div className="space-y-2">
               {recentActivityList.map((log) => (
                 <div
                   key={log.id}
-                  className="rounded-lg border border-[#E2E8F0] bg-[#F8FAFD] p-2.5 flex items-center justify-between gap-2"
+                  className="rounded-lg border border-[#D6D3CD] bg-[#FAF9F7] p-2.5 flex items-center justify-between gap-2"
                 >
                   <div className="min-w-0">
-                    <p className="text-[11px] font-sans tabular-nums font-medium text-[#0B1C30] truncate">
+                    <p className="text-[11px] font-sans tabular-nums font-medium text-[#18181B] truncate">
                       {log.action}
                     </p>
-                    <p className="text-[10px] text-[#64748B]">
+                    <p className="text-[10px] text-[#6B6963]">
                       {new Date(log.createdAt).toLocaleTimeString("en-IN", {
                         hour: "2-digit",
                         minute: "2-digit",
@@ -435,12 +400,12 @@ export default function DashboardPage() {
     <Suspense
       fallback={
         <div className="space-y-4">
-          <div className="h-16 rounded-xl bg-white border border-[#E2E8F0] animate-pulse" />
+          <div className="h-16 rounded-xl bg-white border border-[#D6D3CD] animate-pulse" />
           <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-            <div className="h-24 rounded-xl bg-white border border-[#E2E8F0] animate-pulse" />
-            <div className="h-24 rounded-xl bg-white border border-[#E2E8F0] animate-pulse" />
-            <div className="h-24 rounded-xl bg-white border border-[#E2E8F0] animate-pulse" />
-            <div className="h-24 rounded-xl bg-white border border-[#E2E8F0] animate-pulse" />
+            <div className="h-24 rounded-xl bg-white border border-[#D6D3CD] animate-pulse" />
+            <div className="h-24 rounded-xl bg-white border border-[#D6D3CD] animate-pulse" />
+            <div className="h-24 rounded-xl bg-white border border-[#D6D3CD] animate-pulse" />
+            <div className="h-24 rounded-xl bg-white border border-[#D6D3CD] animate-pulse" />
           </div>
         </div>
       }

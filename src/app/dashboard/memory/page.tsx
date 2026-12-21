@@ -176,7 +176,7 @@ export default function MemoryCenterPage() {
           <button
             type="button"
             onClick={() => setShowCreate((prev) => !prev)}
-            className="inline-flex items-center gap-1.5 rounded-lg bg-[#0051DF] hover:bg-[#0044BD] text-white px-3.5 py-2 text-xs font-medium transition"
+            className="inline-flex items-center gap-1.5 rounded-lg bg-[#A04E32] hover:bg-[#884028] text-white px-3.5 py-2 text-xs font-medium transition"
           >
             <Plus className="h-3.5 w-3.5" />
             <span>Add Memory</span>
@@ -195,7 +195,7 @@ export default function MemoryCenterPage() {
                 onChange={(e) =>
                   setNewWorkspace(e.target.value as "personal" | "business")
                 }
-                className="rounded-lg border border-[#CBD5E1] bg-[#F8FAFD] px-3 py-2 text-xs text-[#0B1C30]"
+                className="rounded-lg border border-[#BDB9B0] bg-[#FAF9F7] px-3 py-2 text-xs text-[#18181B]"
               >
                 <option value="personal">Personal Workspace</option>
                 <option value="business">Business (Alphabet Infosystems)</option>
@@ -203,7 +203,7 @@ export default function MemoryCenterPage() {
               <select
                 value={newCategory}
                 onChange={(e) => setNewCategory(e.target.value)}
-                className="rounded-lg border border-[#CBD5E1] bg-[#F8FAFD] px-3 py-2 text-xs text-[#0B1C30]"
+                className="rounded-lg border border-[#BDB9B0] bg-[#FAF9F7] px-3 py-2 text-xs text-[#18181B]"
               >
                 <option value="fact">Fact</option>
                 <option value="preference">Preference</option>
@@ -215,7 +215,7 @@ export default function MemoryCenterPage() {
               <select
                 value={newImportance}
                 onChange={(e) => setNewImportance(Number(e.target.value))}
-                className="rounded-lg border border-[#CBD5E1] bg-[#F8FAFD] px-3 py-2 text-xs text-[#0B1C30]"
+                className="rounded-lg border border-[#BDB9B0] bg-[#FAF9F7] px-3 py-2 text-xs text-[#18181B]"
               >
                 <option value={5}>Importance 5 (Critical)</option>
                 <option value={4}>Importance 4 (High)</option>
@@ -228,7 +228,7 @@ export default function MemoryCenterPage() {
               value={newTitle}
               onChange={(e) => setNewTitle(e.target.value)}
               placeholder="Memory title..."
-              className="w-full rounded-lg border border-[#CBD5E1] bg-[#F8FAFD] px-3 py-2 text-sm text-[#0B1C30]"
+              className="w-full rounded-lg border border-[#BDB9B0] bg-[#FAF9F7] px-3 py-2 text-sm text-[#18181B]"
             />
             <textarea
               required
@@ -236,20 +236,20 @@ export default function MemoryCenterPage() {
               value={newContent}
               onChange={(e) => setNewContent(e.target.value)}
               placeholder="Concise factual detail to remember..."
-              className="w-full rounded-lg border border-[#CBD5E1] bg-[#F8FAFD] px-3 py-2 text-sm text-[#0B1C30]"
+              className="w-full rounded-lg border border-[#BDB9B0] bg-[#FAF9F7] px-3 py-2 text-sm text-[#18181B]"
             />
             <div className="flex justify-end gap-2">
               <button
                 type="button"
                 onClick={() => setShowCreate(false)}
-                className="rounded-lg border border-[#E2E8F0] px-3 py-1.5 text-xs font-medium text-[#475569]"
+                className="rounded-lg border border-[#D6D3CD] px-3 py-1.5 text-xs font-medium text-[#4A4945]"
               >
                 Cancel
               </button>
               <button
                 type="submit"
                 disabled={saving}
-                className="rounded-lg bg-[#0051DF] hover:bg-[#0044BD] text-white px-4 py-1.5 text-xs font-medium disabled:opacity-50"
+                className="rounded-lg bg-[#A04E32] hover:bg-[#884028] text-white px-4 py-1.5 text-xs font-medium disabled:opacity-50"
               >
                 {saving ? "Saving..." : "Save Memory"}
               </button>
@@ -260,7 +260,7 @@ export default function MemoryCenterPage() {
 
       <div className="flex flex-col sm:flex-row gap-3 justify-between">
         <div className="flex flex-wrap gap-2">
-          <div className="inline-flex rounded-lg border border-[#E2E8F0] bg-white p-1">
+          <div className="inline-flex rounded-lg border border-[#D6D3CD] bg-white p-1">
             {(["all", "personal", "business"] as const).map((ws) => (
               <button
                 key={ws}
@@ -268,15 +268,15 @@ export default function MemoryCenterPage() {
                 onClick={() => setWorkspace(ws)}
                 className={`rounded-md px-3 py-1 text-xs font-medium capitalize transition ${
                   workspace === ws
-                    ? "bg-[#0B1C30] text-white"
-                    : "text-[#475569] hover:text-[#0B1C30]"
+                    ? "bg-[#18181B] text-white"
+                    : "text-[#4A4945] hover:text-[#18181B]"
                 }`}
               >
                 {ws}
               </button>
             ))}
           </div>
-          <div className="inline-flex rounded-lg border border-[#E2E8F0] bg-white p-1">
+          <div className="inline-flex rounded-lg border border-[#D6D3CD] bg-white p-1">
             {[
               { id: "all", label: "All" },
               { id: "approved", label: "Approved" },
@@ -293,8 +293,8 @@ export default function MemoryCenterPage() {
                 }
                 className={`rounded-md px-2.5 py-1 text-xs font-medium transition ${
                   reviewFilter === rf.id
-                    ? "bg-[#0051DF] text-white"
-                    : "text-[#475569] hover:text-[#0B1C30]"
+                    ? "bg-[#A04E32] text-white"
+                    : "text-[#4A4945] hover:text-[#18181B]"
                 }`}
               >
                 {rf.label}
@@ -303,21 +303,21 @@ export default function MemoryCenterPage() {
           </div>
         </div>
 
-        <div className="flex items-center gap-2 rounded-lg border border-[#E2E8F0] bg-white px-3 py-1.5 sm:w-64">
-          <Search className="h-3.5 w-3.5 text-[#64748B]" />
+        <div className="flex items-center gap-2 rounded-lg border border-[#D6D3CD] bg-white px-3 py-1.5 sm:w-64">
+          <Search className="h-3.5 w-3.5 text-[#6B6963]" />
           <input
             type="text"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Search memories..."
-            className="flex-1 bg-transparent text-xs text-[#0B1C30] outline-none"
+            className="flex-1 bg-transparent text-xs text-[#18181B] outline-none"
           />
         </div>
       </div>
 
       {loading ? (
         <SurfaceCard className="p-6">
-          <div className="h-24 rounded-lg bg-[#F8FAFD] animate-pulse" />
+          <div className="h-24 rounded-lg bg-[#FAF9F7] animate-pulse" />
         </SurfaceCard>
       ) : visibleItems.length === 0 ? (
         <EmptyState
@@ -362,8 +362,8 @@ export default function MemoryCenterPage() {
                     onClick={() => void patchMemory(m.id, { isPinned: !m.isPinned })}
                     className={`h-7 w-7 rounded-md border flex items-center justify-center transition ${
                       m.isPinned
-                        ? "border-[#C9A24B] bg-[#FDF8EC] text-[#8A691E]"
-                        : "border-[#E2E8F0] text-[#64748B] hover:text-[#0B1C30]"
+                        ? "border-[#A04E32] bg-[#FDF8EC] text-[#8A691E]"
+                        : "border-[#D6D3CD] text-[#6B6963] hover:text-[#18181B]"
                     }`}
                   >
                     <Pin className="h-3.5 w-3.5" />
@@ -390,7 +390,7 @@ export default function MemoryCenterPage() {
                       setEditTitle(m.title);
                       setEditContent(m.content);
                     }}
-                    className="h-7 w-7 rounded-md border border-[#E2E8F0] text-[#64748B] hover:text-[#0051DF] flex items-center justify-center"
+                    className="h-7 w-7 rounded-md border border-[#D6D3CD] text-[#6B6963] hover:text-[#A04E32] flex items-center justify-center"
                   >
                     <Edit3 className="h-3.5 w-3.5" />
                   </button>
@@ -399,7 +399,7 @@ export default function MemoryCenterPage() {
                     type="button"
                     title="Delete"
                     onClick={() => void deleteMemory(m.id)}
-                    className="h-7 w-7 rounded-md border border-[#E2E8F0] text-[#64748B] hover:border-[#FECACA] hover:text-[#B91C1C] flex items-center justify-center"
+                    className="h-7 w-7 rounded-md border border-[#D6D3CD] text-[#6B6963] hover:border-[#FECACA] hover:text-[#B91C1C] flex items-center justify-center"
                   >
                     <Trash2 className="h-3.5 w-3.5" />
                   </button>
@@ -412,19 +412,19 @@ export default function MemoryCenterPage() {
                     type="text"
                     value={editTitle}
                     onChange={(e) => setEditTitle(e.target.value)}
-                    className="w-full rounded-lg border border-[#CBD5E1] px-3 py-1.5 text-sm font-medium text-[#0B1C30]"
+                    className="w-full rounded-lg border border-[#BDB9B0] px-3 py-1.5 text-sm font-medium text-[#18181B]"
                   />
                   <textarea
                     rows={2}
                     value={editContent}
                     onChange={(e) => setEditContent(e.target.value)}
-                    className="w-full rounded-lg border border-[#CBD5E1] px-3 py-1.5 text-xs text-[#0B1C30]"
+                    className="w-full rounded-lg border border-[#BDB9B0] px-3 py-1.5 text-xs text-[#18181B]"
                   />
                   <div className="flex justify-end gap-2">
                     <button
                       type="button"
                       onClick={() => setEditingId(null)}
-                      className="inline-flex items-center gap-1 rounded-md border border-[#E2E8F0] px-2.5 py-1 text-xs text-[#475569]"
+                      className="inline-flex items-center gap-1 rounded-md border border-[#D6D3CD] px-2.5 py-1 text-xs text-[#4A4945]"
                     >
                       <X className="h-3 w-3" /> Cancel
                     </button>
@@ -436,7 +436,7 @@ export default function MemoryCenterPage() {
                           content: editContent,
                         })
                       }
-                      className="inline-flex items-center gap-1 rounded-md bg-[#0051DF] text-white px-3 py-1 text-xs font-medium"
+                      className="inline-flex items-center gap-1 rounded-md bg-[#A04E32] text-white px-3 py-1 text-xs font-medium"
                     >
                       <Check className="h-3 w-3" /> Save
                     </button>
@@ -444,8 +444,8 @@ export default function MemoryCenterPage() {
                 </div>
               ) : (
                 <div>
-                  <h3 className="text-sm font-semibold text-[#0B1C30]">{m.title}</h3>
-                  <p className="text-xs text-[#475569] mt-1 leading-relaxed">
+                  <h3 className="text-sm font-semibold text-[#18181B]">{m.title}</h3>
+                  <p className="text-xs text-[#4A4945] mt-1 leading-relaxed">
                     {m.content}
                   </p>
                 </div>
