@@ -4,27 +4,36 @@ import { useState } from "react";
 import { signIn } from "next-auth/react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import { ArrowRight, Lock, User } from "lucide-react";
+import { ArrowRight, Eye, EyeOff, Lock, User } from "lucide-react";
 import { SamiraLogo } from "@/components/shell/SamiraLogo";
 
 export function LoginForm() {
   const router = useRouter();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
 
-  async function handleSubmit(e: React.FormEvent) {
+  async function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
     setError(null);
-    setLoading(true);
 
+    const formData = new FormData(e.currentTarget);
+    const submittedEmail = String(formData.get("email") ?? email).trim();
+    const submittedPassword = String(formData.get("password") ?? password);
+
+    if (!submittedEmail || !submittedPassword) {
+      setError("Please enter both email and password.");
+      return;
+    }
+
+    setLoading(true);
     const res = await signIn("credentials", {
-      email,
-      password,
+      email: submittedEmail,
+      password: submittedPassword,
       redirect: false,
     });
-
     setLoading(false);
 
     if (res?.error) {
@@ -53,7 +62,7 @@ export function LoginForm() {
       <form onSubmit={handleSubmit} className="space-y-4">
         <div>
           <label
-            htmlFor="login_email"
+            htmlFor="floating_email"
             className="flex items-center gap-1.5 text-xs font-medium text-[#4A4945] mb-1.5"
           >
             <User className="w-3.5 h-3.5" />
@@ -61,7 +70,11 @@ export function LoginForm() {
           </label>
           <input
             type="email"
-            id="login_email"
+            id="floating_email"
+            name="email"
+            autoComplete="email"
+            autoCapitalize="none"
+            spellCheck={false}
             value={email}
             onChange={(e) => setEmail(e.target.value)}
             placeholder="name@company.com"
@@ -72,21 +85,37 @@ export function LoginForm() {
 
         <div>
           <label
-            htmlFor="login_password"
+            htmlFor="floating_password"
             className="flex items-center gap-1.5 text-xs font-medium text-[#4A4945] mb-1.5"
           >
             <Lock className="w-3.5 h-3.5" />
             <span>Password</span>
           </label>
-          <input
-            type="password"
-            id="login_password"
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-            placeholder="Enter password"
-            className="w-full rounded-md border border-[#D6D3CD] bg-[#ECEAE5] focus:bg-[#FFFFFF] px-3 py-2 text-sm text-[#18181B] placeholder:text-[#6B6963] outline-none focus:border-[#A04E32] transition-colors"
-            required
-          />
+          <div className="relative">
+            <input
+              type={showPassword ? "text" : "password"}
+              id="floating_password"
+              name="password"
+              autoComplete="current-password"
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              placeholder="Enter password"
+              className="w-full rounded-md border border-[#D6D3CD] bg-[#ECEAE5] focus:bg-[#FFFFFF] pl-3 pr-10 py-2 text-sm text-[#18181B] placeholder:text-[#6B6963] outline-none focus:border-[#A04E32] transition-colors"
+              required
+            />
+            <button
+              type="button"
+              onClick={() => setShowPassword((v) => !v)}
+              aria-label={showPassword ? "Hide password" : "Show password"}
+              className="absolute right-2 top-1/2 -translate-y-1/2 p-1 text-[#6B6963] hover:text-[#18181B]"
+            >
+              {showPassword ? (
+                <EyeOff className="w-4 h-4" />
+              ) : (
+                <Eye className="w-4 h-4" />
+              )}
+            </button>
+          </div>
         </div>
 
         {error && (
