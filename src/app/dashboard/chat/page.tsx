@@ -45,14 +45,14 @@ interface ConversationSummary {
 
 const quickPrompts: Record<LangCode, string[]> = {
   gu: [
-    "આજના Alphabet Infosystems ના કામોની પ્રાથમિકતા નક્કી કરો",
-    "મારા દિવસનું સરળ Personal planning checklist બનાવો",
-    "પેન્ડિંગ Action Guardian અને મેમરી રિવ્યુ સમજાવો",
+    "Prioritize today's Alphabet Infosystems tasks (reply in Gujarati)",
+    "Create a focused personal planning checklist for today (reply in Gujarati)",
+    "Summarize pending Action Guardian approvals and memories (reply in Gujarati)",
   ],
   hi: [
-    "आज के Alphabet Infosystems के कार्यों की प्राथमिकता तय करें",
-    "मेरे दिन की सरल Personal planning checklist बनाएं",
-    "पेंडिंग Action Guardian और मेमोरी रिव्यू बताएं",
+    "Prioritize today's Alphabet Infosystems tasks (reply in Hindi)",
+    "Create a focused personal planning checklist for today (reply in Hindi)",
+    "Summarize pending Action Guardian approvals and memories (reply in Hindi)",
   ],
   en: [
     "Prioritize today's Alphabet Infosystems engineering tasks",
@@ -558,8 +558,8 @@ export default function ChatPage() {
           <div className="inline-flex rounded-full bg-[#F4F2F9] p-1 border border-[#E4E0EE]">
             {(
               [
-                { code: "gu", label: "ગુજ" },
-                { code: "hi", label: "हिन्दी" },
+                { code: "gu", label: "GU" },
+                { code: "hi", label: "HI" },
                 { code: "en", label: "EN" },
               ] as const
             ).map((item) => (
