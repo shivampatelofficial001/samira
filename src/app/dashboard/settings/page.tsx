@@ -42,6 +42,46 @@ export default function SettingsPage() {
   const [saving, setSaving] = useState(false);
   const [savedMsg, setSavedMsg] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [currentPassword, setCurrentPassword] = useState("");
+  const [newPassword, setNewPassword] = useState("");
+  const [confirmPassword, setConfirmPassword] = useState("");
+  const [pwSaving, setPwSaving] = useState(false);
+  const [pwMsg, setPwMsg] = useState<string | null>(null);
+  const [pwError, setPwError] = useState<string | null>(null);
+  const isOwner = role === "owner";
+
+  async function handlePasswordChange(e: React.FormEvent) {
+    e.preventDefault();
+    setPwMsg(null);
+    setPwError(null);
+    if (newPassword.length < 12) {
+      setPwError("New password must be at least 12 characters.");
+      return;
+    }
+    if (newPassword !== confirmPassword) {
+      setPwError("New passwords do not match.");
+      return;
+    }
+    setPwSaving(true);
+    try {
+      const res = await fetch("/api/settings/password", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ currentPassword, newPassword }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setPwError(data?.error ?? "Could not update password.");
+      } else {
+        setCurrentPassword("");
+        setNewPassword("");
+        setConfirmPassword("");
+        setPwMsg("Password updated successfully.");
+      }
+    } finally {
+      setPwSaving(false);
+    }
+  }
 
   useEffect(() => {
     let active = true;
@@ -202,7 +242,82 @@ export default function SettingsPage() {
           </form>
         </SurfaceCard>
 
-        {/* AI Provider Settings & Quota */}
+        {/* Password & Security (All Users) */}
+        <SurfaceCard className="p-5 space-y-4">
+          <div className="flex items-center gap-2 border-b border-[#D6D3CD] pb-3">
+            <KeyRound className="h-4 w-4 text-[#A04E32]" />
+            <h2 className="text-sm font-semibold text-[#18181B]">
+              Password &amp; Security
+            </h2>
+          </div>
+
+          <form onSubmit={handlePasswordChange} className="space-y-3">
+            <div>
+              <label className="block text-xs font-medium text-[#4A4945] mb-1">
+                Current Password
+              </label>
+              <input
+                type="password"
+                required
+                autoComplete="current-password"
+                value={currentPassword}
+                onChange={(e) => setCurrentPassword(e.target.value)}
+                className="w-full rounded-md border border-[#D6D3CD] bg-[#ECEAE5] focus:bg-white px-3 py-2 text-sm text-[#18181B] outline-none focus:border-[#A04E32]"
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-medium text-[#4A4945] mb-1">
+                New Password (min 12 characters)
+              </label>
+              <input
+                type="password"
+                required
+                minLength={12}
+                autoComplete="new-password"
+                value={newPassword}
+                onChange={(e) => setNewPassword(e.target.value)}
+                className="w-full rounded-md border border-[#D6D3CD] bg-[#ECEAE5] focus:bg-white px-3 py-2 text-sm text-[#18181B] outline-none focus:border-[#A04E32]"
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-medium text-[#4A4945] mb-1">
+                Confirm New Password
+              </label>
+              <input
+                type="password"
+                required
+                minLength={12}
+                autoComplete="new-password"
+                value={confirmPassword}
+                onChange={(e) => setConfirmPassword(e.target.value)}
+                className="w-full rounded-md border border-[#D6D3CD] bg-[#ECEAE5] focus:bg-white px-3 py-2 text-sm text-[#18181B] outline-none focus:border-[#A04E32]"
+              />
+            </div>
+
+            {pwError && (
+              <p className="text-xs text-[#9E2A2B] bg-[#F9ECEC] border border-[#E4C3C3] rounded-md px-3 py-2">
+                {pwError}
+              </p>
+            )}
+            {pwMsg && (
+              <p className="text-xs text-[#2C5E44] bg-[#EBF2EE] border border-[#C6DACF] rounded-md px-3 py-2">
+                {pwMsg}
+              </p>
+            )}
+
+            <button
+              type="submit"
+              disabled={pwSaving}
+              className="inline-flex items-center gap-1.5 rounded-md bg-[#18181B] hover:bg-[#A04E32] disabled:opacity-50 px-4 py-2 text-xs font-medium text-white transition-colors"
+            >
+              <KeyRound className="h-3.5 w-3.5" />
+              <span>{pwSaving ? "Updating..." : "Update Password"}</span>
+            </button>
+          </form>
+        </SurfaceCard>
+
+        {/* AI Provider Settings & Quota (Owner Only) */}
+        {isOwner && (
         <SurfaceCard className="p-5 space-y-4">
           <div className="flex items-center justify-between border-b border-[#D6D3CD] pb-3">
             <div className="flex items-center gap-2">
@@ -255,9 +370,11 @@ export default function SettingsPage() {
             <div className="h-24 rounded-lg bg-[#ECEAE5] animate-pulse" />
           )}
         </SurfaceCard>
+        )}
       </div>
 
-      {/* Honest Integrations Status */}
+      {/* Honest Integrations Status (Owner Only) */}
+      {isOwner && (
       <SurfaceCard className="p-5 space-y-4">
         <div className="flex items-center gap-2 border-b border-[#D6D3CD] pb-3">
           <Globe className="h-4 w-4 text-[#A04E32]" />
@@ -319,6 +436,7 @@ export default function SettingsPage() {
           ))}
         </div>
       </SurfaceCard>
+      )}
     </div>
   );
 }

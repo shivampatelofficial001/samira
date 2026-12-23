@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { auth } from "@/auth";
+import { isOwnerSession } from "@/lib/validation";
 import { getAvailableProviders, type AIProviderName } from "@/lib/ai/provider";
 import {
   checkDailyTokenBudget,
@@ -12,6 +13,7 @@ export async function GET() {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
+  const owner = isOwnerSession(session);
   const providers = getAvailableProviders();
   const [budget, breakdown] = await Promise.all([
     checkDailyTokenBudget(session.user.id),
@@ -33,17 +35,24 @@ export async function GET() {
     limit: budget.limit,
     remaining: budget.remaining,
     warning80: budget.warning80,
-    emailConfigured: Boolean((process.env.GMAIL_USER && process.env.GMAIL_APP_PASSWORD) || process.env.RESEND_API_KEY),
-    breakdown,
-    integrations: {
-      cloudflareConfigured: Boolean(
-        process.env.CLOUDFLARE_ACCOUNT_ID && process.env.CLOUDFLARE_API_TOKEN
-      ),
-      googleConfigured: Boolean(process.env.GOOGLE_GENERATIVE_AI_API_KEY),
-      groqConfigured: Boolean(process.env.GROQ_API_KEY),
-      openaiConfigured: Boolean(process.env.OPENAI_API_KEY),
-      githubConfigured: Boolean(process.env.GITHUB_TOKEN),
-      databaseConfigured: Boolean(process.env.DATABASE_URL),
-    },
+    ...(owner
+      ? {
+          emailConfigured: Boolean(
+            (process.env.GMAIL_USER && process.env.GMAIL_APP_PASSWORD) ||
+              process.env.RESEND_API_KEY
+          ),
+          breakdown,
+          integrations: {
+            cloudflareConfigured: Boolean(
+              process.env.CLOUDFLARE_ACCOUNT_ID && process.env.CLOUDFLARE_API_TOKEN
+            ),
+            googleConfigured: Boolean(process.env.GOOGLE_GENERATIVE_AI_API_KEY),
+            groqConfigured: Boolean(process.env.GROQ_API_KEY),
+            openaiConfigured: Boolean(process.env.OPENAI_API_KEY),
+            githubConfigured: Boolean(process.env.GITHUB_TOKEN),
+            databaseConfigured: Boolean(process.env.DATABASE_URL),
+          },
+        }
+      : {}),
   });
 }
