@@ -9,7 +9,6 @@ import {
   CheckSquare,
   History,
   ShieldCheck,
-  Sparkles,
   User,
   Workflow,
 } from "lucide-react";
