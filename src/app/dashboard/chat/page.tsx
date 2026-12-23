@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import Link from "next/link";
 import {
   ArrowUp,
   Briefcase,
@@ -344,7 +345,12 @@ export default function ChatPage() {
         }
 
         const returnedConvId = res.headers.get("X-Samira-Conversation-Id");
-        if (returnedConvId) setConversationId(returnedConvId);
+        if (returnedConvId) {
+          setConversationId(returnedConvId);
+          if (typeof window !== "undefined") {
+            window.history.replaceState(null, "", `/dashboard/chat?c=${returnedConvId}`);
+          }
+        }
         const returnedAgent = res.headers.get("X-Samira-Agent-Name");
         if (returnedAgent) setActiveAgent(returnedAgent);
         const returnedTier = res.headers.get("X-Samira-Brain-Tier");
@@ -868,9 +874,17 @@ export default function ChatPage() {
         <div className="fixed inset-0 z-50 flex justify-end bg-[#18181B]/40 backdrop-blur-xs">
           <div className="w-full max-w-sm bg-white h-full border-l border-[#D6D3CD] p-5 flex flex-col">
             <div className="flex items-center justify-between pb-3 mb-3 border-b border-[#D6D3CD]">
-              <h2 className="font-display text-lg font-medium text-[#18181B]">
-                Conversation Archive
-              </h2>
+              <div>
+                <h2 className="font-display text-lg font-medium text-[#18181B]">
+                  Conversation Archive
+                </h2>
+                <Link
+                  href="/dashboard/history"
+                  className="text-[11px] font-medium text-[#A04E32] hover:underline"
+                >
+                  Open full History page →
+                </Link>
+              </div>
               <button
                 type="button"
                 onClick={() => setHistoryOpen(false)}

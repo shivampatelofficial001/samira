@@ -17,6 +17,7 @@ import {
   reserveDailyTokenBudget,
 } from "@/lib/ai/circuit-breaker";
 import { buildSamiraSystemPrompt } from "@/lib/ai/prompts";
+import { generateConversationTitle } from "@/lib/ai/title";
 import { extractAndSaveImportantMemory } from "@/lib/memory/engine";
 import {
   buildWorkspaceContext,
@@ -154,6 +155,7 @@ export async function POST(request: Request) {
     );
 
     let conversationId = parsed.data.conversationId;
+    const isNewConversation = !conversationId;
 
     if (!conversationId) {
       const titlePreview = latestUserMessage.content.slice(0, 60);
@@ -407,6 +409,16 @@ ${attachment.textContent}`,
               .update(conversations)
               .set({ updatedAt: new Date() })
               .where(eq(conversations.id, conversationId));
+            if (isNewConversation) {
+              const autoTitle = await generateConversationTitle({
+                userMessage: latestUserMessage.content,
+                assistantPreview: text,
+              });
+              await db
+                .update(conversations)
+                .set({ title: autoTitle, updatedAt: new Date() })
+                .where(eq(conversations.id, conversationId));
+            }
           }
 
           const promptTokens = usage?.inputTokens ?? 0;

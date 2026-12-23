@@ -21,7 +21,7 @@ export async function GET() {
     .from(conversations)
     .where(eq(conversations.userId, session.user.id))
     .orderBy(desc(conversations.updatedAt))
-    .limit(30);
+    .limit(100);
 
   return NextResponse.json({ conversations: rows });
 }
