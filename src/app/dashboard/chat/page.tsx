@@ -687,13 +687,13 @@ export default function ChatPage() {
               Workspace-isolated intelligence in Gujarati, Hindi, or English.
             </p>
 
-            <div className="w-full max-w-2xl flex gap-2 overflow-x-auto pb-2 px-1 justify-start md:justify-center md:flex-wrap">
+            <div className="w-full max-w-2xl flex flex-wrap gap-2 pb-2 px-1 justify-center">
               {quickPrompts[language].map((q) => (
                 <button
                   key={q}
                   type="button"
                   onClick={() => void sendText(q)}
-                  className="shrink-0 px-4 py-2 rounded-full bg-white hover:bg-[#F5ECE8] border border-[#D6D3CD] text-xs font-medium text-[#884028] shadow-xs transition-colors"
+                  className="max-w-full px-3.5 py-2 rounded-full bg-white hover:bg-[#F5ECE8] border border-[#D6D3CD] text-xs font-medium text-[#884028] shadow-xs transition-colors text-center leading-snug"
                 >
                   {q}
                 </button>
@@ -799,10 +799,10 @@ export default function ChatPage() {
         </div>
       )}
 
-      {/* Floating Pill Composer */}
+      {/* Composer Card */}
       <form
         onSubmit={handleSubmit}
-        className="shrink-0 md:mb-4 max-w-3xl w-full mx-auto bg-white border border-[#D6D3CD] focus-within:border-[#A04E32] rounded-[28px] p-2 pl-4 shadow-[0_10px_30px_-8px_rgba(11,28,48,0.12)] flex items-end gap-2 transition-colors"
+        className="shrink-0 max-w-3xl w-full mx-auto bg-white border border-[#D6D3CD] focus-within:border-[#A04E32] rounded-2xl p-3 shadow-[0_8px_24px_-8px_rgba(24,24,27,0.10)] flex flex-col gap-2 transition-colors"
       >
         <textarea
           ref={textareaRef}
@@ -816,48 +816,50 @@ export default function ChatPage() {
             }
           }}
           placeholder="Ask Samira anything..."
-          className="flex-1 bg-transparent py-2 text-sm text-[#18181B] placeholder:text-[#6B6963] focus:outline-none resize-none max-h-[140px]"
+          className="w-full bg-transparent px-1 py-1 text-sm leading-relaxed text-[#18181B] placeholder:text-[#6B6963] focus:outline-none resize-none min-h-[28px] max-h-[160px]"
         />
 
-        <input
-          ref={fileInputRef}
-          type="file"
-          accept=".pdf,.txt,.md,.json,.csv,.ts,.tsx,.js,.png,.jpg,.jpeg,.webp"
-          onChange={(e) => void handleFileSelect(e)}
-          className="hidden"
-        />
-        <button
-          type="button"
-          onClick={() => fileInputRef.current?.click()}
-          aria-label="Attach PDF, document, or image"
-          className="inline-flex items-center justify-center w-10 h-10 rounded-full bg-[#F3F2EF] text-[#4A4945] hover:text-[#884028] transition-colors shrink-0"
-        >
-          <Paperclip className="w-4 h-4" />
-        </button>
+        <div className="flex items-center justify-end gap-2 pt-2 border-t border-[#ECEAE5]">
+          <input
+            ref={fileInputRef}
+            type="file"
+            accept=".pdf,.txt,.md,.json,.csv,.ts,.tsx,.js,.png,.jpg,.jpeg,.webp"
+            onChange={(e) => void handleFileSelect(e)}
+            className="hidden"
+          />
+          <button
+            type="button"
+            onClick={() => fileInputRef.current?.click()}
+            aria-label="Attach PDF, document, or image"
+            className="inline-flex items-center justify-center w-9 h-9 rounded-full bg-[#F3F2EF] text-[#4A4945] hover:text-[#884028] transition-colors shrink-0"
+          >
+            <Paperclip className="w-4 h-4" />
+          </button>
 
-        <button
-          type="button"
-          onClick={toggleVoiceInput}
-          aria-label="Voice input"
-          className={`inline-flex items-center justify-center w-10 h-10 rounded-full transition-colors shrink-0 ${
-            listening
-              ? "bg-[#F9ECEC] text-[#9E2A2B]"
-              : "bg-[#F3F2EF] text-[#4A4945] hover:text-[#18181B]"
-          }`}
-        >
-          {listening ? <MicOff className="w-4 h-4" /> : <Mic className="w-4 h-4" />}
-        </button>
+          <button
+            type="button"
+            onClick={toggleVoiceInput}
+            aria-label="Voice input"
+            className={`inline-flex items-center justify-center w-9 h-9 rounded-full transition-colors shrink-0 ${
+              listening
+                ? "bg-[#F9ECEC] text-[#9E2A2B]"
+                : "bg-[#F3F2EF] text-[#4A4945] hover:text-[#18181B]"
+            }`}
+          >
+            {listening ? <MicOff className="w-4 h-4" /> : <Mic className="w-4 h-4" />}
+          </button>
 
-        <button
-          type="submit"
-          disabled={streaming || !input.trim()}
-          className="inline-flex items-center gap-1.5 px-4 h-10 rounded-full bg-[#18181B] hover:bg-[#A04E32] disabled:opacity-40 text-white text-xs font-medium transition-colors shrink-0"
-        >
-          <span>{streaming ? "..." : "Ask"}</span>
-          <ArrowUp className="w-3.5 h-3.5" />
-        </button>
+          <button
+            type="submit"
+            disabled={streaming || !input.trim()}
+            className="inline-flex items-center gap-1.5 px-4 h-9 rounded-full bg-[#18181B] hover:bg-[#A04E32] disabled:opacity-40 text-white text-xs font-medium transition-colors shrink-0"
+          >
+            <span>{streaming ? "..." : "Ask"}</span>
+            <ArrowUp className="w-3.5 h-3.5" />
+          </button>
+        </div>
       </form>
-      <p className="text-center text-[11px] text-[#6B6963] -mt-2 md:-mt-3">
+      <p className="text-center text-[11px] text-[#6B6963] mt-1.5">
         Text Docs up to 25 MB · PDF &amp; Images up to 3 MB
       </p>
 
