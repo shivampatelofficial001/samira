@@ -438,6 +438,7 @@ export default function SettingsPage() {
         </div>
       </SurfaceCard>
       )}
+      {isOwner ? <AccessControlCard /> : null}
     </div>
   );
 }
