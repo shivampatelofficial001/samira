@@ -5,6 +5,7 @@ import {
   ArrowUp,
   Briefcase,
   Check,
+  Copy,
   History,
   Mic,
   MicOff,
@@ -99,6 +100,17 @@ export default function ChatPage() {
   const [autoSpeak, setAutoSpeak] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [savedTaskId, setSavedTaskId] = useState<string | null>(null);
+  const [copiedMessageId, setCopiedMessageId] = useState<string | null>(null);
+
+  async function copyMessageText(m: ChatMessage) {
+    try {
+      await navigator.clipboard.writeText(m.content);
+      setCopiedMessageId(m.id);
+      setTimeout(() => setCopiedMessageId((prev) => (prev === m.id ? null : prev)), 2000);
+    } catch {
+      setError("Could not copy text to clipboard.");
+    }
+  }
   const [attachment, setAttachment] = useState<{
     name: string;
     mediaType: string;
@@ -716,6 +728,23 @@ export default function ChatPage() {
                         >
                           <Volume2 className="w-3 h-3" />
                           <span>Speak</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => void copyMessageText(m)}
+                          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-[#F3F2EF] hover:bg-[#F5ECE8] text-[11px] font-medium text-[#18181B] transition-colors"
+                        >
+                          {copiedMessageId === m.id ? (
+                            <>
+                              <Check className="w-3 h-3 text-[#2C5E44]" />
+                              <span className="text-[#2C5E44]">Copied</span>
+                            </>
+                          ) : (
+                            <>
+                              <Copy className="w-3 h-3" />
+                              <span>Copy</span>
+                            </>
+                          )}
                         </button>
                         <button
                           type="button"

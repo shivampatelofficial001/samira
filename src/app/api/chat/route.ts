@@ -25,6 +25,7 @@ import {
 import { recordAgentExecution } from "@/lib/agents/orchestrator";
 import { planBrainExecution } from "@/lib/brain/router";
 import { buildResearchBrief } from "@/lib/research/engine";
+import { extractUrlFromPrompt, formatWebsiteScanForPrompt, scanPublicWebsite } from "@/lib/research/website-scan";
 import type { AgentId } from "@/lib/agents/registry";
 import { recordAuditLog } from "@/lib/audit";
 import { checkAtomicRateLimit, parseJsonBody } from "@/lib/validation";
@@ -241,6 +242,18 @@ export async function POST(request: Request) {
         ? "\n\nIntent Mode: RESEARCH. Clearly distinguish verified facts from assumptions or uncertain information, and never fabricate sources, metrics, or document contents."
         : "";
 
+    const targetUrl = extractUrlFromPrompt(latestUserMessage.content);
+    let websiteScanPrompt = "";
+    if (targetUrl) {
+      try {
+        const scan = await scanPublicWebsite(targetUrl);
+        websiteScanPrompt = formatWebsiteScanForPrompt(scan);
+      } catch (scanErr) {
+        const msg = scanErr instanceof Error ? scanErr.message : "Scan failed.";
+        websiteScanPrompt = `\n\n## Live Website Scan Attempt\nTarget URL: ${targetUrl}\nStatus: Failed (${msg}). Tell the user honestly why the scan could not complete and do not fabricate metrics.`;
+      }
+    }
+
     const researchBrief =
       brainPlan.intentType === "research"
         ? buildResearchBrief({
@@ -257,6 +270,7 @@ export async function POST(request: Request) {
       }) +
       intentGuidance +
       (researchBrief ? researchBrief.verifiedFactsPrompt : "") +
+      websiteScanPrompt +
       formatContextSections({
         agent: plan.agent,
         context: workspaceContext,
