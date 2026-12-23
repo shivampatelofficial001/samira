@@ -1,5 +1,6 @@
 "use client";
 
+import { AccessControlCard } from "@/components/settings/AccessControlCard";
 import { useEffect, useState } from "react";
 import { Check, Cpu, Globe, KeyRound, Save, User, Volume2 } from "lucide-react";
 import {
