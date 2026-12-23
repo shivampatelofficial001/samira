@@ -98,7 +98,7 @@ export async function GET(request: Request) {
           const r = await generateText({
             model: resolved.model,
             prompt: "Reply with OK",
-            maxOutputTokens: 10,
+            maxOutputTokens: 256,
             abortSignal: AbortSignal.timeout(10_000),
           });
           return {
