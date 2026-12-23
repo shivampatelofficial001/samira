@@ -26,6 +26,7 @@ import { recordAgentExecution } from "@/lib/agents/orchestrator";
 import { planBrainExecution } from "@/lib/brain/router";
 import { buildResearchBrief } from "@/lib/research/engine";
 import { extractUrlFromPrompt, formatWebsiteScanForPrompt, scanPublicWebsite } from "@/lib/research/website-scan";
+import { fetchPageSpeedInsights, formatPageSpeedForPrompt } from "@/lib/research/pagespeed";
 import type { AgentId } from "@/lib/agents/registry";
 import { recordAuditLog } from "@/lib/audit";
 import { checkAtomicRateLimit, parseJsonBody } from "@/lib/validation";
@@ -245,12 +246,23 @@ export async function POST(request: Request) {
     const targetUrl = extractUrlFromPrompt(latestUserMessage.content);
     let websiteScanPrompt = "";
     if (targetUrl) {
-      try {
-        const scan = await scanPublicWebsite(targetUrl);
-        websiteScanPrompt = formatWebsiteScanForPrompt(scan);
-      } catch (scanErr) {
-        const msg = scanErr instanceof Error ? scanErr.message : "Scan failed.";
-        websiteScanPrompt = `\n\n## Live Website Scan Attempt\nTarget URL: ${targetUrl}\nStatus: Failed (${msg}). Tell the user honestly why the scan could not complete and do not fabricate metrics.`;
+      const [htmlResult, psiResult] = await Promise.allSettled([
+        scanPublicWebsite(targetUrl),
+        fetchPageSpeedInsights(targetUrl),
+      ]);
+
+      if (htmlResult.status === "fulfilled") {
+        websiteScanPrompt += formatWebsiteScanForPrompt(htmlResult.value);
+      } else {
+        const msg = htmlResult.reason instanceof Error ? htmlResult.reason.message : "Scan failed.";
+        websiteScanPrompt += `\n\n## Live Website Scan Attempt\nTarget URL: ${targetUrl}\nStatus: Failed (${msg}). Tell the user honestly why the scan could not complete and do not fabricate metrics.`;
+      }
+
+      if (psiResult.status === "fulfilled") {
+        websiteScanPrompt += formatPageSpeedForPrompt(psiResult.value);
+      } else {
+        const pmsg = psiResult.reason instanceof Error ? psiResult.reason.message : "Unavailable.";
+        websiteScanPrompt += `\n\n## Google PageSpeed Insights\nStatus: Unavailable (${pmsg}). Do not invent Lighthouse scores or Core Web Vitals.`;
       }
     }
 

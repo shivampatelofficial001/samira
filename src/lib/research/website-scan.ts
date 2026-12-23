@@ -15,6 +15,8 @@ export interface WebsiteScanResult {
   imageCount: number;
   imagesMissingAlt: number;
   linkCount: number;
+  checkedLinksCount: number;
+  brokenLinks: { url: string; status: string }[];
   securityHeaders: {
     hsts: boolean;
     csp: boolean;
@@ -112,6 +114,64 @@ function stripTags(html: string): string {
   );
 }
 
+
+async function checkSampleLinks(
+  rawHtml: string,
+  baseUrl: URL,
+  maxLinks = 10
+): Promise<{ checkedCount: number; broken: { url: string; status: string }[] }> {
+  const hrefs = [...rawHtml.matchAll(/<a\b[^>]+href=["']([^"'#]+)["']/gi)].map((m) =>
+    m[1].trim()
+  );
+  const uniqueUrls: string[] = [];
+  const seen = new Set<string>();
+
+  for (const href of hrefs) {
+    if (/^(mailto:|tel:|javascript:|data:)/i.test(href)) continue;
+    try {
+      const resolved = new URL(href, baseUrl);
+      const safe = isSafePublicUrl(resolved.toString());
+      if (!safe) continue;
+      const key = safe.toString();
+      if (seen.has(key)) continue;
+      seen.add(key);
+      uniqueUrls.push(key);
+      if (uniqueUrls.length >= maxLinks) break;
+    } catch {
+      continue;
+    }
+  }
+
+  const broken: { url: string; status: string }[] = [];
+  await Promise.all(
+    uniqueUrls.map(async (url) => {
+      try {
+        let r = await fetch(url, {
+          method: "HEAD",
+          redirect: "manual",
+          signal: AbortSignal.timeout(4000),
+          headers: { "User-Agent": "SamiraBot/1.0 (+https://samira-app.vercel.app)" },
+        });
+        if (r.status === 405 || r.status === 403) {
+          r = await fetch(url, {
+            method: "GET",
+            redirect: "manual",
+            signal: AbortSignal.timeout(4000),
+            headers: { "User-Agent": "SamiraBot/1.0 (+https://samira-app.vercel.app)" },
+          });
+        }
+        if (r.status >= 400) {
+          broken.push({ url, status: `HTTP ${r.status}` });
+        }
+      } catch {
+        broken.push({ url, status: "Unreachable / Timeout" });
+      }
+    })
+  );
+
+  return { checkedCount: uniqueUrls.length, broken };
+}
+
 export async function scanPublicWebsite(rawUrl: string): Promise<WebsiteScanResult> {
   let currentUrl = isSafePublicUrl(rawUrl);
   if (!currentUrl) {
@@ -176,6 +236,7 @@ export async function scanPublicWebsite(rawUrl: string): Promise<WebsiteScanResu
   }).length;
 
   const linkCount = [...rawHtml.matchAll(/<a\b[^>]+href=["'][^"']+["']/gi)].length;
+  const linkCheck = await checkSampleLinks(rawHtml, currentUrl, 10);
 
   const securityHeaders = {
     hsts: res.headers.has("strict-transport-security"),
@@ -205,6 +266,12 @@ export async function scanPublicWebsite(rawUrl: string): Promise<WebsiteScanResu
   if (!securityHeaders.xFrameOptions) issues.push("Missing X-Frame-Options header.");
   if (!securityHeaders.xContentTypeOptions) issues.push("Missing X-Content-Type-Options header.");
   if (responseTimeMs > 2500) issues.push(`Slow initial HTML response (${responseTimeMs} ms).`);
+  if (linkCheck.broken.length > 0) {
+    issues.push(
+      `${linkCheck.broken.length} broken link(s) detected out of ${linkCheck.checkedCount} checked: ` +
+        linkCheck.broken.map((b) => `${b.url} (${b.status})`).join(", ")
+    );
+  }
 
   return {
     requestedUrl: rawUrl,
@@ -223,6 +290,8 @@ export async function scanPublicWebsite(rawUrl: string): Promise<WebsiteScanResu
     imageCount,
     imagesMissingAlt,
     linkCount,
+    checkedLinksCount: linkCheck.checkedCount,
+    brokenLinks: linkCheck.broken,
     securityHeaders,
     textExcerpt: stripTags(rawHtml).slice(0, 1500),
     issues,
@@ -242,7 +311,7 @@ export function formatWebsiteScanForPrompt(scan: WebsiteScanResult): string {
     `Title (${scan.title?.length ?? 0} chars): ${scan.title ?? "MISSING"}`,
     `Meta Description (${scan.metaDescription?.length ?? 0} chars): ${scan.metaDescription ?? "MISSING"}`,
     `Viewport: ${scan.hasViewport ? "Yes" : "No"} | Canonical: ${scan.hasCanonical ? "Yes" : "No"} | H1 Count: ${scan.h1Count}${scan.firstH1 ? ` ("${scan.firstH1}")` : ""}`,
-    `Images: ${scan.imageCount} total (${scan.imagesMissingAlt} missing alt) | Links: ${scan.linkCount}`,
+    `Images: ${scan.imageCount} total (${scan.imagesMissingAlt} missing alt) | Links: ${scan.linkCount} total (${scan.checkedLinksCount} checked, ${scan.brokenLinks.length} broken)`,
     `Security Headers: HSTS=${scan.securityHeaders.hsts ? "Yes" : "No"}, CSP=${scan.securityHeaders.csp ? "Yes" : "No"}, X-Frame-Options=${scan.securityHeaders.xFrameOptions ? "Yes" : "No"}, X-Content-Type-Options=${scan.securityHeaders.xContentTypeOptions ? "Yes" : "No"}`,
     "Detected Issues:",
     issueLines,
