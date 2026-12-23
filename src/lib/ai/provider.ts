@@ -69,7 +69,7 @@ function buildGoogle(
   const google = createGoogleGenerativeAI({
     apiKey: process.env.GOOGLE_GENERATIVE_AI_API_KEY!,
   });
-  const modelId = "gemini-2.5-flash";
+  const modelId = process.env.GEMINI_MODEL_ID?.trim() || "gemini-3.5-flash-lite";
   return {
     provider: "google",
     modelId,
@@ -125,7 +125,7 @@ export function resolveAIModel(
   const envDefault = process.env.SAMIRA_DEFAULT_PROVIDER as
     | AIProviderName
     | undefined;
-  const preferred: AIProviderName = requested ?? envDefault ?? "cloudflare";
+  const preferred: AIProviderName = requested ?? envDefault ?? "google";
 
   const builders: Record<AIProviderName, (req: AIProviderName, fb: boolean, t: ModelTier) => ResolvedModel> = {
     cloudflare: buildCloudflare,
