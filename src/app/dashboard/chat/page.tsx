@@ -1,5 +1,6 @@
 "use client";
 
+import { useSession } from "next-auth/react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import {
@@ -59,7 +60,7 @@ const quickPrompts: Record<LangCode, string[]> = {
   en: [
     "Prioritize today's most important tasks",
     "Create a focused Personal productivity checklist for today",
-    "Summarize my my saved notes and memories",
+    "Summarize my saved notes and memories",
   ],
 };
 
@@ -78,6 +79,8 @@ function getSalonGreeting(): string {
 }
 
 export default function ChatPage() {
+  const { data: session } = useSession();
+  const isOwner = (session?.user as { role?: string } | undefined)?.role === "owner";
   const [language, setLanguage] = useState<LangCode>("en");
   const [workspace, setWorkspace] = useState<"personal" | "business">("personal");
   const [provider, setProvider] = useState<"auto" | ProviderCode>("auto");

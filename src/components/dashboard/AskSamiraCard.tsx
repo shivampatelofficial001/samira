@@ -5,8 +5,8 @@ import { useRouter } from "next/navigation";
 import { Briefcase, Send, Sparkles, User } from "lucide-react";
 
 const quickPrompts = [
-  "Today's Alphabet Infosystems priorities",
-  "Review pending Action Guardian items",
+  "Prioritize my tasks for today",
+  "Summarize my saved memories",
   "Plan my day in Gujarati",
 ];
 
