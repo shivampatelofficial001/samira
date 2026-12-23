@@ -13,6 +13,7 @@ import {
   Clock,
   Cpu,
   Download,
+  History,
   Home,
   LayoutGrid,
   LogOut,
@@ -56,6 +57,7 @@ const allNavItems = [
   { href: "/dashboard/diagnostics", label: "System Health", icon: Activity },
   { href: "/dashboard/export", label: "Files & Export", icon: Download },
   { href: "/dashboard/settings", label: "Settings", icon: Settings },
+  { href: "/dashboard/history", label: "Chat History", icon: History },
 ];
 
 export function AppShell({
