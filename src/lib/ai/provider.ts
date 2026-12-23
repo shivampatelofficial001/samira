@@ -90,7 +90,9 @@ function buildGroq(
     baseURL: "https://api.groq.com/openai/v1",
   });
   const modelId =
-    tier === "fast" ? "llama-3.1-8b-instant" : "llama-3.3-70b-versatile";
+    tier === "fast"
+      ? process.env.GROQ_FAST_MODEL_ID?.trim() || "openai/gpt-oss-20b"
+      : process.env.GROQ_REASONING_MODEL_ID?.trim() || "openai/gpt-oss-120b";
   return {
     provider: "groq",
     modelId,
