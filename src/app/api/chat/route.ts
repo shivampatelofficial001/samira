@@ -50,7 +50,7 @@ const chatRequestSchema = z.object({
     .array(
       z.object({
         role: z.enum(["user", "assistant"]),
-        content: z.string().min(1).max(16000),
+        content: z.string().max(16000),
       })
     )
     .min(1)
@@ -81,7 +81,14 @@ export async function POST(request: Request) {
     }
 
     const { workspace, language, provider, tier, agentId, messages, attachment } = parsed.data;
-    const latestUserMessage = messages[messages.length - 1];
+    const validMessages = messages.filter((m) => m.content.trim().length > 0);
+    const latestUserMessage = validMessages[validMessages.length - 1];
+    if (!latestUserMessage || latestUserMessage.role !== "user") {
+      return NextResponse.json(
+        { error: "Please enter a valid message." },
+        { status: 400 }
+      );
+    }
 
     const healthyProviders = getHealthyProviders();
     const brainPlan = planBrainExecution({

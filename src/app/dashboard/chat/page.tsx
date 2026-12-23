@@ -317,10 +317,13 @@ export default function ChatPage() {
             provider,
             tier: brainTier,
             attachment: attachment ?? undefined,
-            messages: nextHistory.map((m) => ({
-              role: m.role,
-              content: m.content,
-            })),
+            messages: nextHistory
+              .filter((m) => m.content.trim().length > 0)
+              .slice(-40)
+              .map((m) => ({
+                role: m.role,
+                content: m.content.slice(0, 16000),
+              })),
           }),
         });
 
@@ -362,6 +365,10 @@ export default function ChatPage() {
               )
             );
           }
+        }
+
+        if (!finalAssistantText.trim()) {
+          throw new Error("No response received from AI provider. Please try again.");
         }
 
         if (autoSpeak && finalAssistantText.trim()) {
