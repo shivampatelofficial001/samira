@@ -5,6 +5,7 @@ import { z } from "zod";
 import { db } from "@/db";
 import { users } from "@/db/schema";
 import { recordAuditLog } from "@/lib/audit";
+import { isEmailAllowedHybrid } from "@/lib/auth/signup-access";
 import {
   checkDbRateLimit,
   extractClientIp,
@@ -73,7 +74,7 @@ export async function POST(request: Request) {
       .from(users);
     const totalUsers = Number(countRow?.count ?? 0);
 
-    if (!isEmailAllowedForSignup(email, totalUsers)) {
+    if (!(await isEmailAllowedHybrid(email, totalUsers))) {
       await recordAuditLog({
         action: "AUTH_REGISTER_DENIED",
         resource: "auth:register",
