@@ -539,7 +539,8 @@ export default function ChatPage() {
 
         {/* Provider + Language + Actions */}
         <div className="flex flex-wrap items-center gap-1.5">
-          <div className="inline-flex rounded-full bg-[#F3F2EF] p-1 border border-[#D6D3CD]">
+          {isOwner ? (
+<div className="inline-flex rounded-full bg-[#F3F2EF] p-1 border border-[#D6D3CD]">
             <button
               type="button"
               onClick={() => setProvider("auto")}
@@ -570,8 +571,10 @@ export default function ChatPage() {
               );
             })}
           </div>
+) : null}
 
-          <div className="inline-flex rounded-full bg-[#F3F2EF] p-1 border border-[#D6D3CD]">
+          {isOwner ? (
+<div className="inline-flex rounded-full bg-[#F3F2EF] p-1 border border-[#D6D3CD]">
             {(
               [
                 { code: "auto", label: "Auto" },
@@ -593,6 +596,7 @@ export default function ChatPage() {
               </button>
             ))}
           </div>
+) : null}
 
           <div className="inline-flex rounded-full bg-[#F3F2EF] p-1 border border-[#D6D3CD]">
             {(
