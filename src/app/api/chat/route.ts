@@ -1,5 +1,5 @@
 import { after, NextResponse } from "next/server";
-import { streamText } from "ai";
+import { stepCountIs, streamText } from "ai";
 import { z } from "zod";
 import { and, eq } from "drizzle-orm";
 import { auth } from "@/auth";
@@ -23,6 +23,7 @@ import {
   formatContextSections,
 } from "@/lib/brain/context";
 import { recordAgentExecution } from "@/lib/agents/orchestrator";
+import { createSamiraAgentTools } from "@/lib/agents/tools";
 import { planBrainExecution } from "@/lib/brain/router";
 import { buildResearchBrief } from "@/lib/research/engine";
 import { extractUrlFromPrompt, formatWebsiteScanForPrompt, scanPublicWebsite } from "@/lib/research/website-scan";
@@ -330,15 +331,22 @@ export async function POST(request: Request) {
     let activeFirstChunk: string | null = null;
     let activeIterator: AsyncIterator<string> | null = null;
 
+    const agentTools = createSamiraAgentTools({ userId, workspaceType: workspace });
+
     for (const candidate of candidateProviders) {
       try {
         activeResolved =
           candidate === resolved.provider
             ? resolved
             : resolveAIModel(candidate, effectiveTier);
+        const enableTools =
+          activeResolved.provider === "google" ||
+          activeResolved.provider === "groq" ||
+          activeResolved.provider === "openai";
         result = streamText({
       model: activeResolved.model,
-      system,
+      system: system + (enableTools ? "\n\nYou have live workspace tools (create_task, list_tasks, search_memories, web_search, scan_website). Call them whenever needed to fulfill the user's request with verified data. Only claim a task was created after create_task returns ok: true." : ""),
+      ...(enableTools ? { tools: agentTools, stopWhen: stepCountIs(5) } : {}),
       maxOutputTokens: effectiveTier === "fast" ? 1536 : 4096,
       messages: messages.slice(-8).map((m, idx, arr) => {
         const isLastUser = idx === arr.length - 1 && m.role === "user";
@@ -489,6 +497,7 @@ ${attachment.textContent}`,
         "X-Samira-Agent-Id": plan.agent.id,
         "X-Samira-Agent-Name": plan.agent.name,
         "X-Samira-Fallback": String(activeResolved.fallbackUsed || activeResolved.provider !== resolved.provider),
+        "X-Samira-Tools-Enabled": String(activeResolved.provider !== "cloudflare"),
         "X-Samira-Knowledge-Mode": workspaceContext.knowledgeMode,
         "X-Samira-Intent": brainPlan.intentType,
         "X-Samira-Verification-Required": String(brainPlan.requiresVerification),
