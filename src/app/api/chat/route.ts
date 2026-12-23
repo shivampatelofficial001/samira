@@ -301,6 +301,8 @@ export async function POST(request: Request) {
       ...getHealthyProviders().filter((p) => p !== resolved.provider),
     ];
     let lastStreamError: unknown = null;
+    let activeFirstChunk: string | null = null;
+    let activeIterator: AsyncIterator<string> | null = null;
 
     for (const candidate of candidateProviders) {
       try {
@@ -352,21 +354,7 @@ ${attachment.textContent}`,
           `[ChatAPI] Stream error on provider ${activeResolved.provider}:`,
           error
         );
-        if (!reservationSettled) {
-          reservationSettled = true;
-          after(async () => {
-            await releaseTokenReservation(reservationId);
-            await recordAgentExecution({
-              userId,
-              conversationId,
-              workspaceType: workspace,
-              agent: plan.agent,
-              intent: plan.intent,
-              status: "error",
-              durationMs: Date.now() - startedAt,
-            });
-          });
-        }
+        console.warn(`[ChatAPI] Candidate ${candidate} stream failed:`, error);
       },
       onFinish: ({ text, usage }) => {
         globalProviderHealth.recordSuccess(activeResolved.provider);
@@ -421,6 +409,13 @@ ${attachment.textContent}`,
     });
 
         lastStreamError = null;
+        const iter = result.textStream[Symbol.asyncIterator]();
+        const first = await iter.next();
+        if (first.done || !first.value) {
+          throw new Error(`Empty response stream from ${candidate}`);
+        }
+        activeFirstChunk = first.value;
+        activeIterator = iter;
         break;
       } catch (streamErr) {
         lastStreamError = streamErr;
@@ -429,14 +424,38 @@ ${attachment.textContent}`,
       }
     }
 
-    if (!result) {
+    if (!result || !activeFirstChunk || !activeIterator) {
       reservationSettled = true;
       await releaseTokenReservation(reservationId);
       throw lastStreamError ?? new Error("All configured AI providers failed.");
     }
 
-    return result.toTextStreamResponse({
+    const encoder = new TextEncoder();
+    const firstChunkText = activeFirstChunk;
+    const streamIter = activeIterator;
+    const stream = new ReadableStream<Uint8Array>({
+      async start(controller) {
+        try {
+          controller.enqueue(encoder.encode(firstChunkText));
+          while (true) {
+            const next = await streamIter.next();
+            if (next.done) break;
+            if (next.value) {
+              controller.enqueue(encoder.encode(next.value));
+            }
+          }
+          controller.close();
+        } catch (err) {
+          controller.error(err);
+        }
+      },
+    });
+
+    return new Response(stream, {
+      status: 200,
       headers: {
+        "Content-Type": "text/plain; charset=utf-8",
+        "Cache-Control": "no-cache, no-transform",
         "X-Samira-Conversation-Id": conversationId,
         "X-Samira-Provider": activeResolved.provider,
         "X-Samira-Model": activeResolved.modelId,
