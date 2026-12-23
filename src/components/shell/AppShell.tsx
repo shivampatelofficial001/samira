@@ -48,7 +48,7 @@ const allNavItems = [
   { href: "/dashboard", label: "Overview", icon: Home },
   { href: "/dashboard/chat", label: "Intelligence", icon: MessageSquare },
   { href: "/dashboard/personal", label: "Personal Tasks", icon: User },
-  { href: "/dashboard/business", label: "Alphabet Infosystems", icon: Briefcase },
+  { href: "/dashboard/business", label: "Alphabet Infosystems", icon: Briefcase, ownerOnly: true },
   { href: "/dashboard/memory", label: "Memory", icon: Brain },
   { href: "/dashboard/knowledge", label: "Research & Knowledge", icon: BookOpen },
   { href: "/dashboard/agents", label: "Agents", icon: Cpu, ownerOnly: true },
