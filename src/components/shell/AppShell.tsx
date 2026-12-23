@@ -30,6 +30,7 @@ import { SamiraLogo } from "./SamiraLogo";
 interface AppShellProps {
   userName: string;
   userEmail: string;
+  userRole?: string;
   pendingAlertsCount?: number;
   signOutAction: () => Promise<void>;
   children: React.ReactNode;
@@ -63,11 +64,24 @@ const allNavItems = [
 export function AppShell({
   userName,
   userEmail,
+  userRole = "user",
   pendingAlertsCount = 0,
   signOutAction,
   children,
 }: AppShellProps) {
   const pathname = usePathname();
+  const isOwner = userRole === "owner";
+  const visiblePrimaryNav = isOwner
+    ? primaryNav
+    : primaryNav.filter((item) => item.href !== "/dashboard/business");
+  const visibleAllNavItems = isOwner
+    ? allNavItems
+    : allNavItems.filter(
+        (item) =>
+          item.href !== "/dashboard/diagnostics" &&
+          item.href !== "/dashboard/notifications" &&
+          item.href !== "/dashboard/business"
+      );
   const [toolsOpen, setToolsOpen] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
@@ -95,7 +109,7 @@ export function AppShell({
             aria-label="Primary navigation"
             className="flex items-center h-full gap-1"
           >
-            {primaryNav.map((item) => {
+            {visiblePrimaryNav.map((item) => {
               const Icon = item.icon;
               const active = isActive(item.href);
               return (
@@ -146,7 +160,7 @@ export function AppShell({
                       System Modules
                     </div>
                     <div className="grid gap-0.5">
-                      {allNavItems.slice(5).map((item) => {
+                      {visibleAllNavItems.slice(5).map((item) => {
                         const Icon = item.icon;
                         const active = isActive(item.href);
                         return (
@@ -339,7 +353,7 @@ export function AppShell({
             </div>
 
             <div className="grid grid-cols-2 gap-2">
-              {allNavItems.map((item) => {
+              {visibleAllNavItems.map((item) => {
                 const Icon = item.icon;
                 const active = isActive(item.href);
                 return (

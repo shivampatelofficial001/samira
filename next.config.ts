@@ -2,7 +2,6 @@ import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
   images: {
-    dangerouslyAllowSVG: true,
     contentDispositionType: "attachment",
   },
   serverExternalPackages: ["ai", "@ai-sdk/google", "@ai-sdk/openai", "zod"],

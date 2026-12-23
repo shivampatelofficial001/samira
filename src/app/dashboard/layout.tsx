@@ -18,7 +18,8 @@ async function AuthenticatedShell({
   }
 
   const userId = session.user.id;
-  const userName = session.user.name ?? "Shivam Patel";
+  const userName = session.user.name ?? "User";
+  const userRole = session.user.role ?? "user";
   const userEmail = session.user.email ?? "";
   const [pendingRow] = await db.select({ count: sql<number>`count(*)::int` }).from(actionApprovals).where(and(eq(actionApprovals.userId, userId), eq(actionApprovals.approvalStatus, "pending")));
   const pendingAlertsCount = Number(pendingRow?.count ?? 0);
@@ -38,6 +39,7 @@ async function AuthenticatedShell({
     <AppShell
       userName={userName}
       userEmail={userEmail}
+      userRole={userRole}
       pendingAlertsCount={pendingAlertsCount}
       signOutAction={handleSignOut}
     >
@@ -54,8 +56,8 @@ export default function DashboardLayout({
   return (
     <Suspense
       fallback={
-        <div className="min-h-screen bg-[#FBFBFD] flex items-center justify-center text-sm text-neutral-500">
-          Loading Samira OS...
+        <div className="min-h-screen bg-[#F3F2EF] flex items-center justify-center text-sm text-[#6B6963]">
+          Loading Samira...
         </div>
       }
     >
