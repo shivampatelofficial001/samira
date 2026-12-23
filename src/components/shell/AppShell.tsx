@@ -73,15 +73,10 @@ export function AppShell({
   const isOwner = userRole === "owner";
   const visiblePrimaryNav = isOwner
     ? primaryNav
-    : primaryNav.filter((item) => item.href !== "/dashboard/business");
+    : primaryNav.filter((item) => !["/dashboard/business","/dashboard/agents","/dashboard/workflows","/dashboard/notifications","/dashboard/activity","/dashboard/diagnostics"].includes(item.href));
   const visibleAllNavItems = isOwner
     ? allNavItems
-    : allNavItems.filter(
-        (item) =>
-          item.href !== "/dashboard/diagnostics" &&
-          item.href !== "/dashboard/notifications" &&
-          item.href !== "/dashboard/business"
-      );
+    : allNavItems.filter((item) => !["/dashboard/business","/dashboard/agents","/dashboard/workflows","/dashboard/notifications","/dashboard/activity","/dashboard/diagnostics"].includes(item.href));
   const [toolsOpen, setToolsOpen] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
