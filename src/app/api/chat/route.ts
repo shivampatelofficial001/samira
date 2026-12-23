@@ -28,6 +28,7 @@ import { buildResearchBrief } from "@/lib/research/engine";
 import { extractUrlFromPrompt, formatWebsiteScanForPrompt, scanPublicWebsite } from "@/lib/research/website-scan";
 import { fetchPageSpeedInsights, formatPageSpeedForPrompt } from "@/lib/research/pagespeed";
 import { formatWebSearchForPrompt, runLiveWebSearch, shouldRunWebSearch } from "@/lib/research/web-search";
+import { crawlSitePages, formatSiteCrawlForPrompt, shouldRunSiteCrawl } from "@/lib/research/site-crawl";
 import type { AgentId } from "@/lib/agents/registry";
 import { recordAuditLog } from "@/lib/audit";
 import { checkAtomicRateLimit, parseJsonBody } from "@/lib/validation";
@@ -273,6 +274,17 @@ export async function POST(request: Request) {
       }
     }
 
+    let siteCrawlPrompt = "";
+    if (targetUrl && shouldRunSiteCrawl(latestUserMessage.content)) {
+      try {
+        const crawl = await crawlSitePages(targetUrl, 8);
+        siteCrawlPrompt = formatSiteCrawlForPrompt(crawl);
+      } catch (cErr) {
+        const cmsg = cErr instanceof Error ? cErr.message : "Crawl failed.";
+        siteCrawlPrompt = `\n\n## Multi-Page Site Crawl\nStatus: Failed (${cmsg}).`;
+      }
+    }
+
     let webSearchPrompt = "";
     if (!targetUrl && (brainPlan.intentType === "research" || shouldRunWebSearch(latestUserMessage.content))) {
       try {
@@ -302,6 +314,7 @@ export async function POST(request: Request) {
       (researchBrief ? researchBrief.verifiedFactsPrompt : "") +
       websiteScanPrompt +
       webSearchPrompt +
+      siteCrawlPrompt +
       formatContextSections({
         agent: plan.agent,
         context: workspaceContext,
