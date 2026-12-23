@@ -27,6 +27,7 @@ import { planBrainExecution } from "@/lib/brain/router";
 import { buildResearchBrief } from "@/lib/research/engine";
 import { extractUrlFromPrompt, formatWebsiteScanForPrompt, scanPublicWebsite } from "@/lib/research/website-scan";
 import { fetchPageSpeedInsights, formatPageSpeedForPrompt } from "@/lib/research/pagespeed";
+import { formatWebSearchForPrompt, runLiveWebSearch, shouldRunWebSearch } from "@/lib/research/web-search";
 import type { AgentId } from "@/lib/agents/registry";
 import { recordAuditLog } from "@/lib/audit";
 import { checkAtomicRateLimit, parseJsonBody } from "@/lib/validation";
@@ -272,6 +273,17 @@ export async function POST(request: Request) {
       }
     }
 
+    let webSearchPrompt = "";
+    if (!targetUrl && (brainPlan.intentType === "research" || shouldRunWebSearch(latestUserMessage.content))) {
+      try {
+        const ws = await runLiveWebSearch(latestUserMessage.content);
+        webSearchPrompt = formatWebSearchForPrompt(ws);
+      } catch (wsErr) {
+        const wmsg = wsErr instanceof Error ? wsErr.message : "Search unavailable.";
+        webSearchPrompt = `\n\n## Live Web Search\nStatus: Failed (${wmsg}). Do not invent live web results.`;
+      }
+    }
+
     const researchBrief =
       brainPlan.intentType === "research"
         ? buildResearchBrief({
@@ -289,6 +301,7 @@ export async function POST(request: Request) {
       intentGuidance +
       (researchBrief ? researchBrief.verifiedFactsPrompt : "") +
       websiteScanPrompt +
+      webSearchPrompt +
       formatContextSections({
         agent: plan.agent,
         context: workspaceContext,
