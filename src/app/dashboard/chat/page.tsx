@@ -1,6 +1,5 @@
 "use client";
 
-import { useSession } from "next-auth/react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import {
@@ -79,8 +78,10 @@ function getSalonGreeting(): string {
 }
 
 export default function ChatPage() {
-  const { data: session } = useSession();
-  const isOwner = (session?.user as { role?: string } | undefined)?.role === "owner";
+  const [isOwner, setIsOwner] = useState(false);
+  useEffect(() => {
+    fetch("/api/ai/status").then((r) => (r.ok ? r.json() : null)).then((d) => setIsOwner(Boolean(d?.integrations))).catch(() => setIsOwner(false));
+  }, []);
   const [language, setLanguage] = useState<LangCode>("en");
   const [workspace, setWorkspace] = useState<"personal" | "business">("personal");
   const [provider, setProvider] = useState<"auto" | ProviderCode>("auto");
