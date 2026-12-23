@@ -51,10 +51,10 @@ const allNavItems = [
   { href: "/dashboard/business", label: "Alphabet Infosystems", icon: Briefcase },
   { href: "/dashboard/memory", label: "Memory", icon: Brain },
   { href: "/dashboard/knowledge", label: "Research & Knowledge", icon: BookOpen },
-  { href: "/dashboard/agents", label: "Agents", icon: Cpu },
-  { href: "/dashboard/workflows", label: "Workflows", icon: Workflow },
+  { href: "/dashboard/agents", label: "Agents", icon: Cpu, ownerOnly: true },
+  { href: "/dashboard/workflows", label: "Workflows", icon: Workflow, ownerOnly: true },
   { href: "/dashboard/notifications", label: "Action Guardian", icon: Bell },
-  { href: "/dashboard/activity", label: "Activity Log", icon: Clock },
+  { href: "/dashboard/activity", label: "Activity Log", icon: Clock, ownerOnly: true },
   { href: "/dashboard/diagnostics", label: "System Health", icon: Activity },
   { href: "/dashboard/export", label: "Files & Export", icon: Download },
   { href: "/dashboard/settings", label: "Settings", icon: Settings },
@@ -310,7 +310,7 @@ export function AppShell({
         </Link>
 
         <Link
-          href="/dashboard/business"
+          href={isOwner ? "/dashboard/business" : "/dashboard/personal"}
           className={`flex flex-col items-center gap-0.5 px-3 py-1.5 rounded-md text-[11px] font-medium transition-colors ${
             isActive("/dashboard/business") || isActive("/dashboard/personal")
               ? "bg-[#F5ECE8] text-[#884028]"
