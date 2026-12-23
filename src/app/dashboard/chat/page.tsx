@@ -845,7 +845,9 @@ export default function ChatPage() {
           <button
             type="button"
             onClick={toggleVoiceInput}
-            aria-label="Voice input"
+            aria-label={listening ? "Stop voice recording" : "Start voice input (uses microphone)"}
+          aria-pressed={listening}
+          title={listening ? "Stop voice recording" : "Microphone access is used only while recording"}
             className={`inline-flex items-center justify-center w-9 h-9 rounded-full transition-colors shrink-0 ${
               listening
                 ? "bg-[#F9ECEC] text-[#9E2A2B]"
