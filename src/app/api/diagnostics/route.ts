@@ -5,10 +5,11 @@ import { isOwnerSession } from "@/lib/validation";
 import { db } from "@/db";
 import { agentExecutions, auditLogs } from "@/db/schema";
 import { checkDailyTokenBudget } from "@/lib/ai/circuit-breaker";
-import { getAvailableProviders, type AIProviderName } from "@/lib/ai/provider";
+import { generateText } from "ai";
+import { getAvailableProviders, resolveAIModel, type AIProviderName } from "@/lib/ai/provider";
 import { globalProviderHealth } from "@/lib/ai/provider-health";
 
-export async function GET() {
+export async function GET(request: Request) {
   const session = await auth();
   if (!session?.user?.id) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
@@ -86,6 +87,39 @@ export async function GET() {
     ]);
 
   const providers = getAvailableProviders();
+  const shouldProbe = new URL(request.url).searchParams.get("probe") === "1";
+  let probeResults: Array<{ provider: string; model: string; ok: boolean; error?: string; latencyMs: number }> | undefined;
+  if (shouldProbe) {
+    probeResults = await Promise.all(
+      providers.map(async (prov) => {
+        const t0 = Date.now();
+        const resolved = resolveAIModel(prov, "fast");
+        try {
+          const r = await generateText({
+            model: resolved.model,
+            prompt: "Reply with OK",
+            maxOutputTokens: 10,
+            abortSignal: AbortSignal.timeout(10_000),
+          });
+          return {
+            provider: prov,
+            model: resolved.modelId,
+            ok: Boolean(r.text?.trim()),
+            latencyMs: Date.now() - t0,
+          };
+        } catch (err) {
+          const msg = err instanceof Error ? err.message : String(err);
+          return {
+            provider: prov,
+            model: resolved.modelId,
+            ok: false,
+            error: msg.slice(0, 260),
+            latencyMs: Date.now() - t0,
+          };
+        }
+      })
+    );
+  }
   const envDefault = process.env.SAMIRA_DEFAULT_PROVIDER as
     | AIProviderName
     | undefined;
@@ -96,6 +130,7 @@ export async function GET() {
 
   return NextResponse.json({
     checkedAt: new Date().toISOString(),
+    ...(probeResults ? { probeResults } : {}),
     database: {
       healthy: dbHealthy,
       latencyMs: dbLatencyMs,
