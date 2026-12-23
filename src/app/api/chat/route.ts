@@ -102,7 +102,13 @@ export async function POST(request: Request) {
       requestedAgentId: agentId as AgentId | undefined,
     });
     const plan = brainPlan.orchestration;
-    const effectiveTier = tier === "fast" || tier === "reasoning" ? tier : brainPlan.tier;
+    const hasWebsiteScan = Boolean(extractUrlFromPrompt(latestUserMessage.content));
+    const effectiveTier =
+      tier === "fast" || tier === "reasoning"
+        ? tier
+        : hasWebsiteScan
+        ? "reasoning"
+        : brainPlan.tier;
 
     if (plan.status === "blocked") {
       await recordAgentExecution({
@@ -201,7 +207,7 @@ export async function POST(request: Request) {
     }
 
     const totalInputChars = messages.slice(-8).reduce((sum, m) => sum + m.content.length, 0);
-    const maxReservedOut = effectiveTier === "fast" ? 1024 : 1536;
+    const maxReservedOut = effectiveTier === "fast" ? 1536 : 4096;
     const estimatedTokens = Math.min(25_000, Math.ceil(totalInputChars / 3) + 600 + maxReservedOut);
     const reservation = await reserveDailyTokenBudget({
       userId,
@@ -305,7 +311,7 @@ export async function POST(request: Request) {
         result = streamText({
       model: activeResolved.model,
       system,
-      maxOutputTokens: effectiveTier === "fast" ? 512 : 1536,
+      maxOutputTokens: effectiveTier === "fast" ? 1536 : 4096,
       messages: messages.slice(-8).map((m, idx, arr) => {
         const isLastUser = idx === arr.length - 1 && m.role === "user";
         if (isLastUser && attachment?.dataBase64) {

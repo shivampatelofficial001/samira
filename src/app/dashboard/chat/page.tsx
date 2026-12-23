@@ -79,7 +79,8 @@ function getSalonGreeting(): string {
 export default function ChatPage() {
   const [language, setLanguage] = useState<LangCode>("en");
   const [workspace, setWorkspace] = useState<"personal" | "business">("personal");
-  const [provider, setProvider] = useState<ProviderCode>("cloudflare");
+  const [provider, setProvider] = useState<"auto" | ProviderCode>("auto");
+  const [usedProviderLabel, setUsedProviderLabel] = useState<string | null>(null);
   const [brainTier, setBrainTier] = useState<BrainTierCode>("auto");
   const [usedTier, setUsedTier] = useState<string | null>(null);
   const [availableProviders, setAvailableProviders] = useState<ProviderCode[]>([]);
@@ -152,9 +153,7 @@ export default function ChatPage() {
     }) => {
       if (Array.isArray(data.providers) && data.providers.length > 0) {
         setAvailableProviders(data.providers);
-        if (data.defaultProvider) {
-          setProvider(data.defaultProvider);
-        }
+        // Keep user's Auto / manual selection intact
       } else {
         setAvailableProviders([]);
       }
@@ -326,7 +325,7 @@ export default function ChatPage() {
             conversationId,
             workspace,
             language,
-            provider,
+            provider: provider === "auto" ? undefined : provider,
             tier: brainTier,
             attachment: attachment ?? undefined,
             messages: nextHistory
@@ -352,6 +351,7 @@ export default function ChatPage() {
         if (returnedTier) setUsedTier(returnedTier);
         const usedFallback = res.headers.get("X-Samira-Fallback") === "true";
         const usedProvider = res.headers.get("X-Samira-Provider");
+        if (usedProvider) setUsedProviderLabel(usedProvider);
         if (usedFallback && usedProvider) {
           setFallbackNotice(
             `Switched automatically to ${usedProvider.toUpperCase()} because requested provider was unavailable.`
@@ -531,6 +531,17 @@ export default function ChatPage() {
         {/* Provider + Language + Actions */}
         <div className="flex flex-wrap items-center gap-1.5">
           <div className="inline-flex rounded-full bg-[#F3F2EF] p-1 border border-[#D6D3CD]">
+            <button
+              type="button"
+              onClick={() => setProvider("auto")}
+              className={`rounded-full px-2.5 py-1 text-[11px] font-medium transition ${
+                provider === "auto"
+                  ? "bg-white text-[#18181B] shadow-xs"
+                  : "text-[#6B6963] hover:text-[#18181B]"
+              }`}
+            >
+              Auto
+            </button>
             {displayedProviders.map((p) => {
               const enabled = availableProviders.includes(p);
               return (
@@ -710,7 +721,7 @@ export default function ChatPage() {
                           SAMIRA
                         </span>
                         <span className="text-[11px] text-[#7A5610] bg-[#F8F2E4] border border-[#A04E32]/30 px-2 py-0.5 rounded-full">
-                          · {activeAgent ?? "Verified"}{usedTier ? ` (${usedTier})` : ""}
+                          · {activeAgent ?? "Verified"}{usedTier || usedProviderLabel ? ` (${[usedTier, usedProviderLabel].filter(Boolean).join(" · ")})` : ""}
                         </span>
                       </div>
                     </div>
