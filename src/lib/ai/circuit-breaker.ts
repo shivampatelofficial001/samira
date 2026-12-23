@@ -1,6 +1,6 @@
 import { and, desc, eq, gte, sql } from "drizzle-orm";
 import { db } from "@/db";
-import { aiUsageLogs } from "@/db/schema";
+import { aiUsageLogs, users } from "@/db/schema";
 
 export function getStartOfIstDayUtc(): Date {
   const IST_OFFSET_MS = 5.5 * 60 * 60 * 1000;
@@ -22,6 +22,20 @@ export function getDailyTokenLimit(): number {
   return Number.isFinite(parsed) && parsed > 0 ? Math.floor(parsed) : 100000;
 }
 
+export function getUserDailyTokenLimit(): number {
+  const parsed = Number(process.env.USER_DAILY_TOKEN_LIMIT ?? "7000");
+  return Number.isFinite(parsed) && parsed > 0 ? Math.floor(parsed) : 7000;
+}
+
+export async function getDailyTokenLimitForUser(userId: string): Promise<number> {
+  const [userRow] = await db
+    .select({ role: users.role })
+    .from(users)
+    .where(eq(users.id, userId))
+    .limit(1);
+  return userRow?.role === "owner" ? getDailyTokenLimit() : getUserDailyTokenLimit();
+}
+
 export async function checkDailyTokenBudget(userId: string): Promise<{
   allowed: boolean;
   usedToday: number;
@@ -29,7 +43,7 @@ export async function checkDailyTokenBudget(userId: string): Promise<{
   remaining: number;
   warning80: boolean;
 }> {
-  const limit = getDailyTokenLimit();
+  const limit = await getDailyTokenLimitForUser(userId);
   const startOfDay = getStartOfIstDayUtc();
 
   const [row] = await db
@@ -71,7 +85,7 @@ export async function reserveDailyTokenBudget(input: {
   reservationId: string | null;
   limit: number;
 }> {
-  const limit = getDailyTokenLimit();
+  const limit = await getDailyTokenLimitForUser(input.userId);
   const startOfDay = getStartOfIstDayUtc();
   const estimated = Math.max(1, Math.min(limit, Math.floor(input.estimatedTokens)));
 
