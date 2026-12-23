@@ -149,14 +149,14 @@ async function checkSampleLinks(
         let r = await fetch(url, {
           method: "HEAD",
           redirect: "manual",
-          signal: AbortSignal.timeout(4000),
+          signal: AbortSignal.timeout(3000),
           headers: { "User-Agent": "SamiraBot/1.0 (+https://samira-app.vercel.app)" },
         });
         if (r.status === 405 || r.status === 403) {
           r = await fetch(url, {
             method: "GET",
             redirect: "manual",
-            signal: AbortSignal.timeout(4000),
+            signal: AbortSignal.timeout(3000),
             headers: { "User-Agent": "SamiraBot/1.0 (+https://samira-app.vercel.app)" },
           });
         }
@@ -236,7 +236,7 @@ export async function scanPublicWebsite(rawUrl: string): Promise<WebsiteScanResu
   }).length;
 
   const linkCount = [...rawHtml.matchAll(/<a\b[^>]+href=["'][^"']+["']/gi)].length;
-  const linkCheck = await checkSampleLinks(rawHtml, currentUrl, 10);
+  const linkCheck = await checkSampleLinks(rawHtml, currentUrl, 6);
 
   const securityHeaders = {
     hsts: res.headers.has("strict-transport-security"),

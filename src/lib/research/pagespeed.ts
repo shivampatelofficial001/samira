@@ -58,7 +58,7 @@ export async function fetchPageSpeedInsights(
   const endpoint = `https://www.googleapis.com/pagespeedonline/v5/runPagespeed?${params.toString()}`;
   const res = await fetch(endpoint, {
     method: "GET",
-    signal: AbortSignal.timeout(25_000),
+    signal: AbortSignal.timeout(12_000),
     headers: { Accept: "application/json" },
   });
 

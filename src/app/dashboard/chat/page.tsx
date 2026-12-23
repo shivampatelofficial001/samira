@@ -759,7 +759,7 @@ export default function ChatPage() {
                           ) : (
                             <>
                               <Plus className="w-3 h-3" />
-                              <span>+ Task</span>
+                              <span>Task</span>
                             </>
                           )}
                         </button>
