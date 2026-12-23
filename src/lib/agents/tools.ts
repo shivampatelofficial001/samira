@@ -121,6 +121,125 @@ export function createSamiraAgentTools(params: {
       },
     }),
 
+    complete_task: tool({
+      description:
+        "Mark an existing task as completed in the current workspace by its task ID.",
+      inputSchema: z.object({
+        taskId: z.string().uuid(),
+      }),
+      execute: async ({ taskId }) => {
+        const [updated] = await db
+          .update(tasks)
+          .set({ status: "completed", updatedAt: new Date() })
+          .where(
+            and(
+              eq(tasks.id, taskId),
+              eq(tasks.userId, userId),
+              eq(tasks.workspaceType, workspaceType)
+            )
+          )
+          .returning({ id: tasks.id, title: tasks.title, status: tasks.status });
+
+        if (!updated) {
+          return { ok: false, error: "Task not found in this workspace." };
+        }
+        await recordAuditLog({
+          userId,
+          action: "TASK_COMPLETE_TOOL",
+          resource: `task:${updated.id}`,
+          status: "success",
+          workspaceType,
+        });
+        return { ok: true, task: updated };
+      },
+    }),
+
+    update_task: tool({
+      description:
+        "Update an existing task title, priority, or status in the current workspace.",
+      inputSchema: z.object({
+        taskId: z.string().uuid(),
+        title: z.string().trim().min(2).max(200).optional(),
+        priority: z.enum(["low", "medium", "high"]).optional(),
+        status: z.enum(["pending", "in_progress", "completed"]).optional(),
+      }),
+      execute: async ({ taskId, title, priority, status }) => {
+        const patch: { title?: string; priority?: string; status?: string; updatedAt: Date } = {
+          updatedAt: new Date(),
+        };
+        if (title !== undefined) patch.title = title;
+        if (priority !== undefined) patch.priority = priority;
+        if (status !== undefined) patch.status = status;
+
+        const [updated] = await db
+          .update(tasks)
+          .set(patch)
+          .where(
+            and(
+              eq(tasks.id, taskId),
+              eq(tasks.userId, userId),
+              eq(tasks.workspaceType, workspaceType)
+            )
+          )
+          .returning({
+            id: tasks.id,
+            title: tasks.title,
+            priority: tasks.priority,
+            status: tasks.status,
+          });
+
+        if (!updated) {
+          return { ok: false, error: "Task not found in this workspace." };
+        }
+        await recordAuditLog({
+          userId,
+          action: "TASK_UPDATE_TOOL",
+          resource: `task:${updated.id}`,
+          status: "success",
+          workspaceType,
+        });
+        return { ok: true, task: updated };
+      },
+    }),
+
+    save_memory: tool({
+      description:
+        "Save an enduring user preference, fact, or project note into long-term memory for the current workspace.",
+      inputSchema: z.object({
+        title: z.string().trim().min(2).max(120),
+        category: z.string().trim().min(2).max(60).default("general"),
+        content: z.string().trim().min(3).max(2000),
+        importance: z.number().int().min(1).max(5).default(3),
+      }),
+      execute: async ({ title, category, content, importance }) => {
+        const [created] = await db
+          .insert(memories)
+          .values({
+            userId,
+            workspaceType,
+            title,
+            category,
+            content,
+            importance,
+          })
+          .returning({
+            id: memories.id,
+            title: memories.title,
+            category: memories.category,
+            importance: memories.importance,
+          });
+
+        await recordAuditLog({
+          userId,
+          action: "MEMORY_CREATE_TOOL",
+          resource: `memory:${created.id}`,
+          status: "success",
+          workspaceType,
+        });
+        return { ok: true, memory: created };
+      },
+    }),
+
     web_search: tool({
       description:
         "Search the live web for up-to-date information, news, pricing, documentation, or comparisons. Returns verified titles, URLs, and snippets.",
