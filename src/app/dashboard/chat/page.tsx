@@ -47,19 +47,19 @@ interface ConversationSummary {
 
 const quickPrompts: Record<LangCode, string[]> = {
   gu: [
-    "Prioritize today's Alphabet Infosystems tasks (reply in Gujarati)",
+    "Prioritize today's most important tasks (reply in Gujarati)",
     "Create a focused personal planning checklist for today (reply in Gujarati)",
-    "Summarize pending Action Guardian approvals and memories (reply in Gujarati)",
+    "Summarize my saved notes and memories (reply in Gujarati)",
   ],
   hi: [
-    "Prioritize today's Alphabet Infosystems tasks (reply in Hindi)",
+    "Prioritize today's most important tasks (reply in Hindi)",
     "Create a focused personal planning checklist for today (reply in Hindi)",
-    "Summarize pending Action Guardian approvals and memories (reply in Hindi)",
+    "Summarize my saved notes and memories (reply in Hindi)",
   ],
   en: [
-    "Prioritize today's Alphabet Infosystems engineering tasks",
+    "Prioritize today's most important tasks",
     "Create a focused Personal productivity checklist for today",
-    "Summarize my pending Action Guardian approvals and memories",
+    "Summarize my my saved notes and memories",
   ],
 };
 

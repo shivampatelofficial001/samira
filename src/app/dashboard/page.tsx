@@ -119,7 +119,7 @@ async function OverviewContent() {
             {greeting}, {userName}
           </h1>
           <p className="text-sm text-[#4A4945] mt-1">
-            Personal &amp; Alphabet Infosystems command center
+            Your personal AI workspace and daily command center
           </p>
         </div>
         <div className="flex items-center gap-2">
@@ -270,7 +270,7 @@ async function OverviewContent() {
           </div>
           {pendingApprovalsList.length === 0 ? (
             <p className="text-xs text-[#6B6963]">
-              No pending Action Guardian items.
+              No pending items.
             </p>
           ) : (
             <div className="space-y-2">
