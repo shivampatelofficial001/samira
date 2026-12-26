@@ -1,3 +1,5 @@
+import { isOwnerSession } from "@/lib/validation";
+import { buildOwnerGithubTools } from "@/lib/agents/github-tools";
 import { after, NextResponse } from "next/server";
 import { stepCountIs, streamText } from "ai";
 import { z } from "zod";
@@ -333,7 +335,10 @@ export async function POST(request: Request) {
     let activeFirstChunk: string | null = null;
     let activeIterator: AsyncIterator<string> | null = null;
 
-    const agentTools = createSamiraAgentTools({ userId, workspaceType: workspace });
+    const agentTools = {
+      ...createSamiraAgentTools({ userId, workspaceType: workspace }),
+      ...(isOwnerSession(session) ? buildOwnerGithubTools(userId) : {}),
+    };
 
     for (const candidate of candidateProviders) {
       try {
