@@ -116,5 +116,104 @@ export function buildOwnerGithubTools(userId: string) {
         };
       },
     }),
-  };
+  
+    github_create_fix_pr: tool({
+      description:
+        "Create a new branch, commit a fixed file, and open a Pull Request on GitHub without pushing directly to main (Owner-only).",
+      inputSchema: z.object({
+        repo: z.string().trim().default(DEFAULT_REPO),
+        baseBranch: z.string().trim().default("main"),
+        path: z.string().trim().min(1),
+        newContent: z.string().min(1).max(60000),
+        commitMessage: z.string().trim().min(5).max(160),
+        prTitle: z.string().trim().min(5).max(160),
+        prBody: z.string().trim().max(2000).default("Automated fix proposed by Samira Coding Agent."),
+      }),
+      execute: async ({ repo, baseBranch, path, newContent, commitMessage, prTitle, prBody }) => {
+        validateRepoPath(repo, path);
+        if (!process.env.GITHUB_TOKEN) {
+          return { ok: false, error: "GITHUB_TOKEN is required to create pull requests." };
+        }
+        const headers = { ...githubHeaders(), "Content-Type": "application/json" };
+        const baseRefRes = await fetch(
+          `https://api.github.com/repos/${repo}/git/ref/heads/${encodeURIComponent(baseBranch)}`,
+          { headers, signal: AbortSignal.timeout(8000) }
+        );
+        if (!baseRefRes.ok) {
+          return { ok: false, error: "Failed to read base branch SHA." };
+        }
+        const baseRef = (await baseRefRes.json()) as { object?: { sha?: string } };
+        const baseSha = baseRef.object?.sha;
+        if (!baseSha) return { ok: false, error: "Base branch SHA missing." };
+
+        const branch = `samira/fix-${Date.now()}`;
+        const createRefRes = await fetch(
+          `https://api.github.com/repos/${repo}/git/refs`,
+          {
+            method: "POST",
+            headers,
+            body: JSON.stringify({ ref: `refs/heads/${branch}`, sha: baseSha }),
+            signal: AbortSignal.timeout(8000),
+          }
+        );
+        if (!createRefRes.ok) {
+          return { ok: false, error: "Failed to create fix branch." };
+        }
+
+        const existingRes = await fetch(
+          `https://api.github.com/repos/${repo}/contents/${path}?ref=${encodeURIComponent(baseBranch)}`,
+          { headers, signal: AbortSignal.timeout(8000) }
+        );
+        const existingData = existingRes.ok
+          ? ((await existingRes.json()) as { sha?: string })
+          : undefined;
+
+        const putRes = await fetch(
+          `https://api.github.com/repos/${repo}/contents/${path}`,
+          {
+            method: "PUT",
+            headers,
+            body: JSON.stringify({
+              message: commitMessage,
+              content: Buffer.from(newContent, "utf8").toString("base64"),
+              branch,
+              ...(existingData?.sha ? { sha: existingData.sha } : {}),
+            }),
+            signal: AbortSignal.timeout(10000),
+          }
+        );
+        if (!putRes.ok) {
+          return { ok: false, error: "Failed to commit fixed file to branch." };
+        }
+
+        const prRes = await fetch(
+          `https://api.github.com/repos/${repo}/pulls`,
+          {
+            method: "POST",
+            headers,
+            body: JSON.stringify({
+              title: prTitle,
+              head: branch,
+              base: baseBranch,
+              body: prBody,
+            }),
+            signal: AbortSignal.timeout(10000),
+          }
+        );
+        if (!prRes.ok) {
+          return { ok: false, error: "Branch created and committed, but PR creation failed." };
+        }
+        const prData = (await prRes.json()) as { html_url?: string; number?: number };
+
+        await recordAuditLog({
+          userId,
+          action: "GITHUB_FIX_PR_TOOL",
+          resource: `github:${repo}#${prData.number ?? "pr"}`,
+          status: "success",
+          metadata: { branch, path, url: prData.html_url },
+        });
+        return { ok: true, branch, prNumber: prData.number, prUrl: prData.html_url };
+      },
+    }),
+};
 }
