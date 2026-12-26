@@ -5,14 +5,7 @@ const nextConfig: NextConfig = {
     contentDispositionType: "attachment",
   },
   serverExternalPackages: ["ai", "@ai-sdk/google", "@ai-sdk/openai", "zod"],
-  turbopack: {
-    rules: {
-      "*.css": {
-        loaders: ["@tailwindcss/turbopack"],
-        as: "*.css",
-      },
-    },
-  },
+  
 };
 
 nextConfig.headers = async () => [

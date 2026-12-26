@@ -14,6 +14,9 @@ export default auth((req) => {
     "font-src 'self' https://fonts.gstatic.com data:",
     "connect-src 'self' https://api.elevenlabs.io https://api.github.com",
     "frame-ancestors 'none'",
+    "object-src 'none'",
+    "frame-src 'none'",
+    ...(process.env.NODE_ENV === "production" ? ["upgrade-insecure-requests"] : []), //",
     "base-uri 'self'",
     "form-action 'self'",
   ].join("; ");
