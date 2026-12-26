@@ -1,3 +1,4 @@
+import { assertSafePublicUrl, readResponseTextLimited } from "./safe-fetch";
 import { isSafePublicUrl } from "./website-scan";
 
 export interface CrawledPageSummary {
@@ -46,13 +47,15 @@ async function discoverUrls(rootUrl: URL, maxPages: number): Promise<{ urls: str
   // 1. Try /sitemap.xml
   try {
     const sitemapUrl = new URL("/sitemap.xml", rootUrl.origin);
+    await assertSafePublicUrl(sitemapUrl.toString());
     const smRes = await fetch(sitemapUrl.toString(), {
+      redirect: "manual",
       method: "GET",
       signal: AbortSignal.timeout(4000),
       headers: { "User-Agent": "SamiraBot/1.0 (+https://samira-app.vercel.app)" },
     });
     if (smRes.ok) {
-      const xml = (await smRes.text()).slice(0, 200_000);
+      const xml = await readResponseTextLimited(smRes, 200_000);
       const locs = [...xml.matchAll(/<loc>\s*([^<\s]+)\s*<\/loc>/gi)].map((m) => decodeHtml(m[1].trim()));
       if (locs.length > 0) sitemapFound = true;
       for (const loc of locs) {
@@ -73,13 +76,15 @@ async function discoverUrls(rootUrl: URL, maxPages: number): Promise<{ urls: str
   // 2. Fallback/supplement with internal links from root HTML
   if (urls.length < maxPages) {
     try {
-      const homeRes = await fetch(rootUrl.toString(), {
+      await assertSafePublicUrl(rootUrl.toString());
+    const homeRes = await fetch(rootUrl.toString(), {
+      redirect: "manual",
         method: "GET",
         signal: AbortSignal.timeout(4000),
         headers: { "User-Agent": "SamiraBot/1.0 (+https://samira-app.vercel.app)" },
       });
       if (homeRes.ok) {
-        const html = (await homeRes.text()).slice(0, 300_000);
+        const html = await readResponseTextLimited(homeRes, 300_000);
         const hrefs = [...html.matchAll(/<a\b[^>]+href=["']([^"'#]+)["']/gi)].map((m) => m[1].trim());
         for (const href of hrefs) {
           if (/^(mailto:|tel:|javascript:|data:)/i.test(href)) continue;
@@ -111,6 +116,7 @@ async function discoverUrls(rootUrl: URL, maxPages: number): Promise<{ urls: str
 async function inspectPage(url: string): Promise<CrawledPageSummary> {
   const t0 = Date.now();
   try {
+    await assertSafePublicUrl(url);
     const res = await fetch(url, {
       method: "GET",
       redirect: "manual",
@@ -121,7 +127,7 @@ async function inspectPage(url: string): Promise<CrawledPageSummary> {
       },
     });
     const responseTimeMs = Date.now() - t0;
-    const html = res.ok ? (await res.text()).slice(0, 250_000) : "";
+    const html = res.ok ? await readResponseTextLimited(res, 250_000) : "";
 
     const titleMatch = /<title[^>]*>([\s\S]*?)<\/title>/i.exec(html);
     const title = titleMatch ? decodeHtml(titleMatch[1].replace(/\s+/g, " ").trim()) : null;

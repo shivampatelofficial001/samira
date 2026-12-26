@@ -171,3 +171,44 @@ export async function safeFetchText(
 
   throw new Error("Redirect loop limit exceeded");
 }
+
+export async function readResponseTextLimited(
+  res: Response,
+  maxBytes: number
+): Promise<string> {
+  const ct = (res.headers.get("content-type") ?? "").toLowerCase();
+  const allowed = !ct || ALLOWED_CONTENT_TYPES.some((t) => ct.includes(t));
+  if (!allowed) {
+    await res.body?.cancel().catch(() => {});
+    return "";
+  }
+  const reader = res.body?.getReader();
+  if (!reader) return "";
+  const chunks: Uint8Array[] = [];
+  let totalBytes = 0;
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      totalBytes += value.byteLength;
+      if (totalBytes > maxBytes) {
+        await reader.cancel().catch(() => {});
+        break;
+      }
+      chunks.push(value);
+    }
+  } finally {
+    reader.releaseLock();
+  }
+  const merged = new Uint8Array(Math.min(totalBytes, maxBytes));
+  let offset = 0;
+  for (const c of chunks) {
+    const slice = offset + c.byteLength > merged.byteLength
+      ? c.subarray(0, merged.byteLength - offset)
+      : c;
+    merged.set(slice, offset);
+    offset += slice.byteLength;
+    if (offset >= merged.byteLength) break;
+  }
+  return new TextDecoder("utf-8", { fatal: false }).decode(merged);
+}

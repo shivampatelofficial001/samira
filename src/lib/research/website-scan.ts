@@ -1,3 +1,4 @@
+import { assertSafePublicUrl, readResponseTextLimited } from "./safe-fetch";
 export interface WebsiteScanResult {
   requestedUrl: string;
   finalUrl: string;
@@ -146,7 +147,8 @@ async function checkSampleLinks(
   await Promise.all(
     uniqueUrls.map(async (url) => {
       try {
-        let r = await fetch(url, {
+        await assertSafePublicUrl(url);
+    let r = await fetch(url, {
           method: "HEAD",
           redirect: "manual",
           signal: AbortSignal.timeout(3000),
@@ -182,7 +184,8 @@ export async function scanPublicWebsite(rawUrl: string): Promise<WebsiteScanResu
   let res: Response | null = null;
 
   for (let hop = 0; hop <= 3; hop++) {
-    res = await fetch(currentUrl.toString(), {
+    await assertSafePublicUrl(currentUrl.toString());
+      res = await fetch(currentUrl.toString(), {
       method: "GET",
       redirect: "manual",
       signal: AbortSignal.timeout(8000),
@@ -210,7 +213,7 @@ export async function scanPublicWebsite(rawUrl: string): Promise<WebsiteScanResu
   }
 
   const responseTimeMs = Date.now() - startedAt;
-  const rawHtml = (await res.text()).slice(0, 500_000);
+  const rawHtml = await readResponseTextLimited(res, 500_000);
   const sizeKb = Math.round((Buffer.byteLength(rawHtml, "utf8") / 1024) * 10) / 10;
 
   const titleMatch = /<title[^>]*>([\s\S]*?)<\/title>/i.exec(rawHtml);
