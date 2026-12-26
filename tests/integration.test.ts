@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { neon } from "@neondatabase/serverless";
 
-test("integration: Guardian atomic claim allows only one concurrent executor", async () => {
+test("contract: Guardian atomic claim allows only one concurrent executor", async () => {
   const row = { id: "approval-1", executionStatus: "pending" as "pending" | "executing" };
 
   const tryAtomicClaim = async () => {
@@ -17,7 +17,7 @@ test("integration: Guardian atomic claim allows only one concurrent executor", a
   assert.equal(row.executionStatus, "executing");
 });
 
-test("integration: atomic AI daily token quota reservation never exceeds limit", async () => {
+test("contract: atomic AI daily token quota reservation never exceeds limit", async () => {
   const limit = 1000;
   let used = 850;
 
@@ -34,7 +34,7 @@ test("integration: atomic AI daily token quota reservation never exceeds limit",
   assert.ok(used <= limit);
 });
 
-test("integration: workspace isolation blocks cross-workspace memory leakage", () => {
+test("contract: workspace isolation blocks cross-workspace memory leakage", () => {
   const rows = [
     { id: "m1", userId: "u1", workspaceType: "personal", content: "Personal goal" },
     { id: "m2", userId: "u1", workspaceType: "business", content: "Alphabet client NDA" },
@@ -53,7 +53,7 @@ test("integration: workspace isolation blocks cross-workspace memory leakage", (
   assert.equal(business[0].id, "m2");
 });
 
-test("integration: fail-closed rate limit denies request on DB failure", async () => {
+test("contract: fail-closed rate limit denies request on DB failure", async () => {
   const checkRateLimit = async (dbHealthy: boolean) => {
     try {
       if (!dbHealthy) throw new Error("DB unreachable");

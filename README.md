@@ -23,3 +23,12 @@ SAMIRA is a security-first, multilingual (Gujarati, Hindi, English) Personal and
 
 ### Database Migrations
 Run migrations in order (`0000_initial_schema.sql`, `0001_samira_v2_reliability.sql`, `0002_phase1_hardening.sql`) via `npx drizzle-kit migrate` or `npx drizzle-kit push`.
+
+## Database Migrations (Canonical)
+Run `npx drizzle-kit migrate` against PostgreSQL (requires `pgvector` extension enabled).
+Ordered journal migrations (`drizzle/meta/_journal.json`):
+- `0000` initial schema
+- `0001` reliability updates
+- `0002` phase 1 hardening
+- `0003_prod_hardening.sql` (unique single-owner index + performance indexes)
+- `0004_pgvector_hnsw.sql` (HNSW vector indexes)
