@@ -1,3 +1,4 @@
+import { checkDbRateLimit, extractClientIp } from "@/lib/validation";
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { auth } from "@/auth";
@@ -12,6 +13,9 @@ const createIssueSchema = z.object({
 });
 
 export async function GET(request: Request) {
+  const rlOk = await checkDbRateLimit({ action: ["GITHUB_REPO_CALL"], ipAddress: extractClientIp(request), maxAttempts: 20, windowMinutes: 15 });
+  if (!rlOk) return NextResponse.json({ error: "Too many requests." }, { status: 429 });
+
   const session = await auth();
   if (!session?.user?.id) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });

@@ -1,3 +1,4 @@
+import { checkDbRateLimit, extractClientIp } from "@/lib/validation";
 import { NextResponse } from "next/server";
 import { desc, eq } from "drizzle-orm";
 import { z } from "zod";
@@ -47,6 +48,9 @@ export async function GET() {
 }
 
 export async function POST(request: Request) {
+  const rlOk = await checkDbRateLimit({ action: ["EXPORT_READ"], ipAddress: extractClientIp(request), maxAttempts: 10, windowMinutes: 15 });
+  if (!rlOk) return NextResponse.json({ error: "Too many requests." }, { status: 429 });
+
   const session = await auth();
   if (!session?.user?.id) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });

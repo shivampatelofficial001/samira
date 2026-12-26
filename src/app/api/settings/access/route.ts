@@ -1,3 +1,4 @@
+import { checkDbRateLimit, extractClientIp } from "@/lib/validation";
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { auth } from "@/auth";
@@ -38,6 +39,9 @@ export async function GET() {
 }
 
 export async function PATCH(request: Request) {
+  const rlOk = await checkDbRateLimit({ action: ["SETTINGS_ACCESS_MUTATE"], ipAddress: extractClientIp(request), maxAttempts: 20, windowMinutes: 15 });
+  if (!rlOk) return NextResponse.json({ error: "Too many requests." }, { status: 429 });
+
   const check = await requireOwner();
   if ("error" in check) return check.error;
 
